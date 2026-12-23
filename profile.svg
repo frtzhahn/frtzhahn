@@ -52,8 +52,8 @@
     <clipPath id="clip-ed-5"><rect class="clip-stencil clip-stat-anim clip-del-5" x="36" y="681" width="64" height="18" /></clipPath>
     <clipPath id="clip-ed-6"><rect class="clip-stencil clip-stat-anim clip-del-6" x="36" y="699" width="85" height="18" /></clipPath>
     <clipPath id="clip-waka-os-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="36" y="752" width="42" height="18" /></clipPath>
-    <clipPath id="clip-perf-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="20" y="805" width="210" height="18" /></clipPath>
-    <clipPath id="clip-perf-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="20" y="823" width="196" height="18" /></clipPath>
+    <clipPath id="clip-perf-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="20" y="805" width="218" height="18" /></clipPath>
+    <clipPath id="clip-perf-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="20" y="823" width="210" height="18" /></clipPath>
     <clipPath id="clip-prj-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="326" y="609" width="56" height="18" /></clipPath>
     <clipPath id="clip-prj-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="326" y="627" width="136" height="18" /></clipPath>
     <clipPath id="clip-prj-3"><rect class="clip-stencil clip-stat-anim clip-del-3" x="326" y="645" width="100" height="18" /></clipPath>
@@ -474,19 +474,19 @@
       55.0% { transform: translateX(146px); opacity: 1; }
       55.5%, 100% { transform: translateX(146px); opacity: 0; }
     }
-    .cur-w-192 { animation: cur-anim-192 10s forwards; }
-    @keyframes cur-anim-192 {
-      0%, 20.0% { transform: translateX(0); opacity: 0; }
-      20.5% { opacity: 1; }
-      55.0% { transform: translateX(192px); opacity: 1; }
-      55.5%, 100% { transform: translateX(192px); opacity: 0; }
-    }
     .cur-w-206 { animation: cur-anim-206 10s forwards; }
     @keyframes cur-anim-206 {
       0%, 20.0% { transform: translateX(0); opacity: 0; }
       20.5% { opacity: 1; }
       55.0% { transform: translateX(206px); opacity: 1; }
       55.5%, 100% { transform: translateX(206px); opacity: 0; }
+    }
+    .cur-w-214 { animation: cur-anim-214 10s forwards; }
+    @keyframes cur-anim-214 {
+      0%, 20.0% { transform: translateX(0); opacity: 0; }
+      20.5% { opacity: 1; }
+      55.0% { transform: translateX(214px); opacity: 1; }
+      55.5%, 100% { transform: translateX(214px); opacity: 0; }
     }
     .clip-del-1 { animation-delay: 0.08s; }
     .cur-del-1  { animation-delay: 0.08s; }
@@ -711,44 +711,44 @@
       <g class="waka-bar-row waka-bar-row-1">
         <text x="20" y="366" class="waka-lang-name">Markdown</text>
         <rect x="135" y="357" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="357" width="235.3" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="366" text-anchor="end" class="waka-lang-val">63.6%</text>
+        <rect x="135" y="357" width="238.3" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="366" text-anchor="end" class="waka-lang-val">64.4%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-2">
         <text x="20" y="388" class="waka-lang-name">Python</text>
         <rect x="135" y="379" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="379" width="46.2" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="388" text-anchor="end" class="waka-lang-val">12.5%</text>
+        <rect x="135" y="379" width="49.2" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="388" text-anchor="end" class="waka-lang-val">13.3%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-3">
         <text x="20" y="410" class="waka-lang-name">Other</text>
         <rect x="135" y="401" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="401" width="45.5" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="410" text-anchor="end" class="waka-lang-val">12.3%</text>
+        <rect x="135" y="401" width="43.7" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="410" text-anchor="end" class="waka-lang-val">11.8%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-4">
         <text x="20" y="432" class="waka-lang-name">C</text>
         <rect x="135" y="423" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="423" width="29.6" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="432" text-anchor="end" class="waka-lang-val">8.0%</text>
+        <rect x="135" y="423" width="24.1" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="432" text-anchor="end" class="waka-lang-val">6.5%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-5">
         <text x="20" y="454" class="waka-lang-name">Bash</text>
         <rect x="135" y="445" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="445" width="7.0" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="454" text-anchor="end" class="waka-lang-val">1.9%</text>
+        <rect x="135" y="445" width="7.4" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="454" text-anchor="end" class="waka-lang-val">2.0%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-6">
         <text x="20" y="476" class="waka-lang-name">JSON</text>
         <rect x="135" y="467" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="467" width="6.3" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="476" text-anchor="end" class="waka-lang-val">1.7%</text>
+        <rect x="135" y="467" width="6.7" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="476" text-anchor="end" class="waka-lang-val">1.8%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-7">
         <text x="20" y="498" class="waka-lang-name">Tcsh</text>
         <rect x="135" y="489" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="489" width="0.0" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="498" text-anchor="end" class="waka-lang-val">0.0%</text>
+        <rect x="135" y="489" width="0.4" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="498" text-anchor="end" class="waka-lang-val">0.1%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-8">
         <text x="20" y="520" class="waka-lang-name">gitignore</text>
@@ -841,14 +841,14 @@
       <line x1="20" y1="803" x2="280" y2="803" stroke="#3c3836" />
       <g class="stat-row">
         <g clip-path="url(#clip-perf-1)">
-          <text x="20" y="817" class="stat-item" xml:space="preserve"><tspan fill="#83a598" font-weight="bold">WEEKLY TOTAL:</tspan> <tspan id="stat-time">14 hrs 8 mins</tspan></text>
+          <text x="20" y="817" class="stat-item" xml:space="preserve"><tspan fill="#83a598" font-weight="bold">WEEKLY TOTAL:</tspan> <tspan id="stat-time">13 hrs 16 mins</tspan></text>
         </g>
-        <line class="content-cursor cur-w-206 cur-del-1" x1="20" y1="806" x2="20" y2="819" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-214 cur-del-1" x1="20" y1="806" x2="20" y2="819" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <g clip-path="url(#clip-perf-2)">
-          <text x="20" y="835" class="stat-item" xml:space="preserve"><tspan fill="#b8bb26" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">2 hrs 1 min</tspan></text>
+          <text x="20" y="835" class="stat-item" xml:space="preserve"><tspan fill="#b8bb26" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">2 hrs 12 mins</tspan></text>
         </g>
-        <line class="content-cursor cur-w-192 cur-del-2" x1="20" y1="824" x2="20" y2="837" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-206 cur-del-2" x1="20" y1="824" x2="20" y2="837" stroke="#8ec07c" stroke-width="1.8" />
       </g>
 
       <!-- Right Column: Current Projects -->
