@@ -45,17 +45,17 @@
     <clipPath id="clip-hdr-sk-lt"><rect class="clip-stencil clip-hdr-anim" x="310" y="932" width="109" height="22" /></clipPath>
 
     <!-- Content Items Dynamic Clip Paths -->
-    <clipPath id="clip-ed-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="36" y="521" width="64" height="18" /></clipPath>
-    <clipPath id="clip-ed-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="36" y="539" width="56" height="18" /></clipPath>
+    <clipPath id="clip-ed-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="36" y="521" width="56" height="18" /></clipPath>
+    <clipPath id="clip-ed-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="36" y="539" width="64" height="18" /></clipPath>
     <clipPath id="clip-ed-3"><rect class="clip-stencil clip-stat-anim clip-del-3" x="36" y="557" width="49" height="18" /></clipPath>
     <clipPath id="clip-ed-4"><rect class="clip-stencil clip-stat-anim clip-del-4" x="36" y="575" width="114" height="18" /></clipPath>
     <clipPath id="clip-ed-5"><rect class="clip-stencil clip-stat-anim clip-del-5" x="36" y="593" width="85" height="18" /></clipPath>
     <clipPath id="clip-waka-os-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="36" y="646" width="42" height="18" /></clipPath>
-    <clipPath id="clip-perf-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="20" y="699" width="210" height="18" /></clipPath>
-    <clipPath id="clip-perf-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="20" y="717" width="203" height="18" /></clipPath>
-    <clipPath id="clip-prj-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="326" y="521" width="56" height="18" /></clipPath>
-    <clipPath id="clip-prj-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="326" y="539" width="136" height="18" /></clipPath>
-    <clipPath id="clip-prj-3"><rect class="clip-stencil clip-stat-anim clip-del-3" x="326" y="557" width="150" height="18" /></clipPath>
+    <clipPath id="clip-perf-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="20" y="699" width="188" height="18" /></clipPath>
+    <clipPath id="clip-perf-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="20" y="717" width="166" height="18" /></clipPath>
+    <clipPath id="clip-prj-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="326" y="521" width="150" height="18" /></clipPath>
+    <clipPath id="clip-prj-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="326" y="539" width="56" height="18" /></clipPath>
+    <clipPath id="clip-prj-3"><rect class="clip-stencil clip-stat-anim clip-del-3" x="326" y="557" width="136" height="18" /></clipPath>
     <clipPath id="clip-prj-4"><rect class="clip-stencil clip-stat-anim clip-del-4" x="326" y="575" width="42" height="18" /></clipPath>
     <clipPath id="clip-prj-5"><rect class="clip-stencil clip-stat-anim clip-del-5" x="326" y="593" width="42" height="18" /></clipPath>
     <clipPath id="clip-sk-os-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="44" y="809" width="64" height="18" /></clipPath>
@@ -447,19 +447,19 @@
       55.0% { transform: translateX(146px); opacity: 1; }
       55.5%, 100% { transform: translateX(146px); opacity: 0; }
     }
-    .cur-w-199 { animation: cur-anim-199 10s forwards; }
-    @keyframes cur-anim-199 {
+    .cur-w-162 { animation: cur-anim-162 10s forwards; }
+    @keyframes cur-anim-162 {
       0%, 20.0% { transform: translateX(0); opacity: 0; }
       20.5% { opacity: 1; }
-      55.0% { transform: translateX(199px); opacity: 1; }
-      55.5%, 100% { transform: translateX(199px); opacity: 0; }
+      55.0% { transform: translateX(162px); opacity: 1; }
+      55.5%, 100% { transform: translateX(162px); opacity: 0; }
     }
-    .cur-w-206 { animation: cur-anim-206 10s forwards; }
-    @keyframes cur-anim-206 {
+    .cur-w-184 { animation: cur-anim-184 10s forwards; }
+    @keyframes cur-anim-184 {
       0%, 20.0% { transform: translateX(0); opacity: 0; }
       20.5% { opacity: 1; }
-      55.0% { transform: translateX(206px); opacity: 1; }
-      55.5%, 100% { transform: translateX(206px); opacity: 0; }
+      55.0% { transform: translateX(184px); opacity: 1; }
+      55.5%, 100% { transform: translateX(184px); opacity: 0; }
     }
     .clip-del-1 { animation-delay: 0.08s; }
     .cur-del-1  { animation-delay: 0.08s; }
@@ -684,38 +684,38 @@
       <g class="waka-bar-row waka-bar-row-1">
         <text x="20" y="366" class="waka-lang-name">Markdown</text>
         <rect x="135" y="357" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="357" width="309.3" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="366" text-anchor="end" class="waka-lang-val">83.6%</text>
+        <rect x="135" y="357" width="113.2" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="366" text-anchor="end" class="waka-lang-val">30.6%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-2">
-        <text x="20" y="388" class="waka-lang-name">Python</text>
+        <text x="20" y="388" class="waka-lang-name">Bash</text>
         <rect x="135" y="379" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="379" width="23.7" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="388" text-anchor="end" class="waka-lang-val">6.4%</text>
+        <rect x="135" y="379" width="96.6" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="388" text-anchor="end" class="waka-lang-val">26.1%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-3">
-        <text x="20" y="410" class="waka-lang-name">Bash</text>
+        <text x="20" y="410" class="waka-lang-name">JSON</text>
         <rect x="135" y="401" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="401" width="16.6" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="410" text-anchor="end" class="waka-lang-val">4.5%</text>
+        <rect x="135" y="401" width="87.3" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="410" text-anchor="end" class="waka-lang-val">23.6%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-4">
-        <text x="20" y="432" class="waka-lang-name">JSON</text>
+        <text x="20" y="432" class="waka-lang-name">Python</text>
         <rect x="135" y="423" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="423" width="15.2" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="432" text-anchor="end" class="waka-lang-val">4.1%</text>
+        <rect x="135" y="423" width="62.2" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="432" text-anchor="end" class="waka-lang-val">16.8%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-5">
         <text x="20" y="454" class="waka-lang-name">Other</text>
         <rect x="135" y="445" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="445" width="4.8" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="454" text-anchor="end" class="waka-lang-val">1.3%</text>
+        <rect x="135" y="445" width="10.4" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="454" text-anchor="end" class="waka-lang-val">2.8%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-6">
         <text x="20" y="476" class="waka-lang-name">JavaScript</text>
         <rect x="135" y="467" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="467" width="0.4" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="476" text-anchor="end" class="waka-lang-val">0.1%</text>
+        <rect x="135" y="467" width="1.1" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="476" text-anchor="end" class="waka-lang-val">0.3%</text>
       </g>
       <!-- LANG_END -->
 
@@ -730,15 +730,15 @@
       <g class="stat-row">
         <text x="20" y="533"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-ed-1)">
-          <text x="36" y="533" class="stat-item">Obsidian</text>
+          <text x="36" y="533" class="stat-item">VS Code</text>
         </g>
-        <line class="content-cursor cur-w-60 cur-del-1" x1="36" y1="522" x2="36" y2="535" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-52 cur-del-1" x1="36" y1="522" x2="36" y2="535" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <text x="20" y="551"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-ed-2)">
-          <text x="36" y="551" class="stat-item">VS Code</text>
+          <text x="36" y="551" class="stat-item">Obsidian</text>
         </g>
-        <line class="content-cursor cur-w-52 cur-del-2" x1="36" y1="540" x2="36" y2="553" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-60 cur-del-2" x1="36" y1="540" x2="36" y2="553" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <text x="20" y="569"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-ed-3)">
@@ -784,14 +784,14 @@
       <line x1="20" y1="697" x2="280" y2="697" stroke="#3c3836" />
       <g class="stat-row">
         <g clip-path="url(#clip-perf-1)">
-          <text x="20" y="711" class="stat-item" xml:space="preserve"><tspan fill="#83a598" font-weight="bold">WEEKLY TOTAL:</tspan> <tspan id="stat-time">5 hrs 53 mins</tspan></text>
+          <text x="20" y="711" class="stat-item" xml:space="preserve"><tspan fill="#83a598" font-weight="bold">WEEKLY TOTAL:</tspan> <tspan id="stat-time">1 hr 1 min</tspan></text>
         </g>
-        <line class="content-cursor cur-w-206 cur-del-1" x1="20" y1="700" x2="20" y2="713" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-184 cur-del-1" x1="20" y1="700" x2="20" y2="713" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <g clip-path="url(#clip-perf-2)">
-          <text x="20" y="729" class="stat-item" xml:space="preserve"><tspan fill="#b8bb26" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">1 hr 10 mins</tspan></text>
+          <text x="20" y="729" class="stat-item" xml:space="preserve"><tspan fill="#b8bb26" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">15 mins</tspan></text>
         </g>
-        <line class="content-cursor cur-w-199 cur-del-2" x1="20" y1="718" x2="20" y2="731" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-162 cur-del-2" x1="20" y1="718" x2="20" y2="731" stroke="#8ec07c" stroke-width="1.8" />
       </g>
 
       <!-- Right Column: Current Projects -->
@@ -804,21 +804,21 @@
       <g class="stat-row">
         <text x="310" y="533"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-prj-1)">
-          <text x="326" y="533" class="stat-item stat-project">encours</text>
+          <text x="326" y="533" class="stat-item stat-project">BSCS-archive-project</text>
         </g>
-        <line class="content-cursor cur-w-52 cur-del-1" x1="326" y1="522" x2="326" y2="535" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-146 cur-del-1" x1="326" y1="522" x2="326" y2="535" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <text x="310" y="551"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-prj-2)">
-          <text x="326" y="551" class="stat-item stat-project">Python-programming</text>
+          <text x="326" y="551" class="stat-item stat-project">encours</text>
         </g>
-        <line class="content-cursor cur-w-132 cur-del-2" x1="326" y1="540" x2="326" y2="553" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-52 cur-del-2" x1="326" y1="540" x2="326" y2="553" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <text x="310" y="569"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-prj-3)">
-          <text x="326" y="569" class="stat-item stat-project">BSCS-archive-project</text>
+          <text x="326" y="569" class="stat-item stat-project">Python-programming</text>
         </g>
-        <line class="content-cursor cur-w-146 cur-del-3" x1="326" y1="558" x2="326" y2="571" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-132 cur-del-3" x1="326" y1="558" x2="326" y2="571" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <text x="310" y="587"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-prj-4)">
