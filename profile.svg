@@ -660,14 +660,14 @@
       <g class="waka-bar-row waka-bar-row-1">
         <text x="20" y="366" class="waka-lang-name">Markdown</text>
         <rect x="135" y="357" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="357" width="354.1" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="366" text-anchor="end" class="waka-lang-val">95.7%</text>
+        <rect x="135" y="357" width="359.3" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="366" text-anchor="end" class="waka-lang-val">97.1%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-2">
         <text x="20" y="388" class="waka-lang-name">Other</text>
         <rect x="135" y="379" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="379" width="15.9" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="388" text-anchor="end" class="waka-lang-val">4.3%</text>
+        <rect x="135" y="379" width="10.7" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="388" text-anchor="end" class="waka-lang-val">2.9%</text>
       </g>
       <!-- LANG_END -->
 
@@ -735,7 +735,7 @@
         <line class="content-cursor cur-w-162 cur-del-1" x1="20" y1="594" x2="20" y2="607" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <g clip-path="url(#clip-perf-2)">
-          <text x="20" y="623" class="stat-item" xml:space="preserve"><tspan fill="#b8bb26" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">12 mins</tspan></text>
+          <text x="20" y="623" class="stat-item" xml:space="preserve"><tspan fill="#b8bb26" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">16 mins</tspan></text>
         </g>
         <line class="content-cursor cur-w-162 cur-del-2" x1="20" y1="612" x2="20" y2="625" stroke="#8ec07c" stroke-width="1.8" />
       </g>
@@ -756,13 +756,13 @@
       </g><g class="stat-row">
         <text x="310" y="463"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-prj-2)">
-          <text x="326" y="463" class="stat-item stat-project">mocha</text>
+          <text x="326" y="463" class="stat-item stat-project">knots</text>
         </g>
         <line class="content-cursor cur-w-38 cur-del-2" x1="326" y1="452" x2="326" y2="465" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <text x="310" y="481"><tspan fill="#928374">●</tspan></text>
         <g clip-path="url(#clip-prj-3)">
-          <text x="326" y="481" class="stat-item stat-project">knots</text>
+          <text x="326" y="481" class="stat-item stat-project">mocha</text>
         </g>
         <line class="content-cursor cur-w-38 cur-del-3" x1="326" y1="470" x2="326" y2="483" stroke="#8ec07c" stroke-width="1.8" />
       </g>
