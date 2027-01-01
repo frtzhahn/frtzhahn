@@ -50,7 +50,7 @@
     <clipPath id="clip-ed-3"><rect class="clip-stencil clip-stat-anim clip-del-3" x="36" y="469" width="85" height="18" /></clipPath>
     <clipPath id="clip-ed-4"><rect class="clip-stencil clip-stat-anim clip-del-4" x="36" y="487" width="49" height="18" /></clipPath>
     <clipPath id="clip-waka-os-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="36" y="540" width="42" height="18" /></clipPath>
-    <clipPath id="clip-perf-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="20" y="593" width="166" height="18" /></clipPath>
+    <clipPath id="clip-perf-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="20" y="593" width="196" height="18" /></clipPath>
     <clipPath id="clip-perf-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="20" y="611" width="166" height="18" /></clipPath>
     <clipPath id="clip-prj-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="326" y="433" width="56" height="18" /></clipPath>
     <clipPath id="clip-prj-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="326" y="451" width="42" height="18" /></clipPath>
@@ -437,6 +437,13 @@
       55.0% { transform: translateX(162px); opacity: 1; }
       55.5%, 100% { transform: translateX(162px); opacity: 0; }
     }
+    .cur-w-192 { animation: cur-anim-192 10s forwards; }
+    @keyframes cur-anim-192 {
+      0%, 20.0% { transform: translateX(0); opacity: 0; }
+      20.5% { opacity: 1; }
+      55.0% { transform: translateX(192px); opacity: 1; }
+      55.5%, 100% { transform: translateX(192px); opacity: 0; }
+    }
     .clip-del-1 { animation-delay: 0.08s; }
     .cur-del-1  { animation-delay: 0.08s; }
     .clip-del-2 { animation-delay: 0.16s; }
@@ -660,14 +667,14 @@
       <g class="waka-bar-row waka-bar-row-1">
         <text x="20" y="366" class="waka-lang-name">Markdown</text>
         <rect x="135" y="357" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="357" width="359.3" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="366" text-anchor="end" class="waka-lang-val">97.1%</text>
+        <rect x="135" y="357" width="361.9" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="366" text-anchor="end" class="waka-lang-val">97.8%</text>
       </g>
       <g class="waka-bar-row waka-bar-row-2">
         <text x="20" y="388" class="waka-lang-name">Other</text>
         <rect x="135" y="379" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="379" width="10.7" height="8" rx="4" fill="#83a598" class="bar-fill" />
-        <text x="580" y="388" text-anchor="end" class="waka-lang-val">2.9%</text>
+        <rect x="135" y="379" width="8.1" height="8" rx="4" fill="#83a598" class="bar-fill" />
+        <text x="580" y="388" text-anchor="end" class="waka-lang-val">2.2%</text>
       </g>
       <!-- LANG_END -->
 
@@ -730,9 +737,9 @@
       <line x1="20" y1="591" x2="280" y2="591" stroke="#3c3836" />
       <g class="stat-row">
         <g clip-path="url(#clip-perf-1)">
-          <text x="20" y="605" class="stat-item" xml:space="preserve"><tspan fill="#83a598" font-weight="bold">WEEKLY TOTAL:</tspan> <tspan id="stat-time">50 mins</tspan></text>
+          <text x="20" y="605" class="stat-item" xml:space="preserve"><tspan fill="#83a598" font-weight="bold">WEEKLY TOTAL:</tspan> <tspan id="stat-time">1 hr 4 mins</tspan></text>
         </g>
-        <line class="content-cursor cur-w-162 cur-del-1" x1="20" y1="594" x2="20" y2="607" stroke="#8ec07c" stroke-width="1.8" />
+        <line class="content-cursor cur-w-192 cur-del-1" x1="20" y1="594" x2="20" y2="607" stroke="#8ec07c" stroke-width="1.8" />
       </g><g class="stat-row">
         <g clip-path="url(#clip-perf-2)">
           <text x="20" y="623" class="stat-item" xml:space="preserve"><tspan fill="#b8bb26" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">16 mins</tspan></text>
