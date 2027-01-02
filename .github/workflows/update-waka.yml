@@ -3,6 +3,10 @@ name: Update Riced Stats
 on:
   schedule:
     - cron: "0 0 * * *" # Every day at midnight
+  push:
+    branches: [main]
+    paths:
+      - ".github/scripts/theme.json"
   workflow_dispatch:
 
 jobs:
@@ -29,7 +33,9 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git diff --stat profile.svg .github/scripts/icon_cache.json .github/scripts/github_stats.json
-          git add profile.svg .github/scripts/icon_cache.json .github/scripts/github_stats.json
+          git status --short
+          for f in README.md profile.svg profile_stats.svg .github/scripts/icon_cache.json .github/scripts/github_stats.json; do
+            [ -f "$f" ] && git add "$f"
+          done
           git commit -m "docs: dynamic wakatime stats dashboard update [skip ci]" || exit 0
           git push
