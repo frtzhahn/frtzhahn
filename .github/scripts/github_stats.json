@@ -1,9 +1,9 @@
 {
-  "pr_pct": 80.0,
-  "pr_str": "80% (Merged)",
-  "issue_pct": 100.0,
-  "issue_str": "100% (Closed)",
-  "streak_pct": 5.2,
-  "streak_str": "5.2% (Goal: 365)",
-  "streak_days": 19
+  "pr_pct": 87.0,
+  "pr_str": "87% (Merged)",
+  "issue_pct": 95.1,
+  "issue_str": "95.1% (Closed)",
+  "streak_pct": 0.3,
+  "streak_str": "0.3% (Goal: 365)",
+  "streak_days": 1
 }
