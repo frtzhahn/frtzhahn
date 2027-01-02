@@ -7,9 +7,11 @@
 <!---->
 <!-- </div> -->
 <!-- Unified Profile Terminal Widget -->
+<!-- PROFILE_WIDGET:START -->
 <a href="https://wakatime.com/@frtzhahn">
 <img src="./profile.svg" width="100%" alt="aldrin@frtzhahn terminal dashboard" />
 </a>
+<!-- PROFILE_WIDGET:END -->
 
 
 <!-- stats badge -->
