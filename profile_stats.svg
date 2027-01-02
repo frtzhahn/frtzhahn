@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="254" viewBox="0 0 840 254">
+  <defs>
+
+
+    <clipPath id="clip-lang-name"><rect x="45" y="0" width="82" height="254"/></clipPath>
+    <clipPath id="clip-col1-proj"><rect x="24" y="180" width="290" height="74"/></clipPath>
+    <clipPath id="clip-col3-ws"><rect x="612" y="0" width="208" height="254"/></clipPath>
+    <linearGradient id="fade-right-dark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D0E10" stop-opacity="0"/>
+      <stop offset="70%" stop-color="#0D0E10" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#0D0E10" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text { font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace; }
+    .sub { fill: #A4A8B2; font-size: 11px; }
+    .quote-text { font-family: Georgia, 'Times New Roman', serif; font-style: italic; fill: #DDDAD0; font-size: 11.5px; letter-spacing: 0.1px; }
+    .quote-attr { font-family: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace; fill: #848894; font-size: 9.5px; letter-spacing: 0.3px; }
+    .hdr { fill: #767A85; font-size: 9.5px; font-weight: 600; letter-spacing: 1.4px; }
+    .m-label { fill: #EAE8E1; font-size: 11px; }
+    .m-label-sm { fill: #DCD9D0; font-size: 10.5px; }
+    .m-sub { fill: #7E828D; font-size: 10.5px; }
+    .m-num { fill: #B4B1A8; font-size: 11px; }
+    .kpi { fill: #EAE8E1; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+    .kpi-lbl { fill: #767A85; font-size: 8px; letter-spacing: 0.65px; }
+
+  </style>
+
+  <rect x="0.5" y="0.5" width="839" height="253" fill="#0D0E10" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="332.5" y1="0" x2="332.5" y2="254" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="590.5" y1="0" x2="590.5" y2="254" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+
+  <text x="24" y="26" class="hdr">LANGUAGES FOR 7 DAYS</text>
+
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOGI5MDlhIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InNxdWFyZSI+PHBvbHlsaW5lIHBvaW50cz0iOCA3IDMgMTIgOCAxNyIvPjxwb2x5bGluZSBwb2ludHM9IjE2IDcgMjEgMTIgMTYgMTciLz48bGluZSB4MT0iMTQiIHkxPSI1IiB4Mj0iMTAiIHkyPSIxOSIvPjwvc3ZnPg==" x="24" y="41" width="14" height="14"/>
+      <g clip-path="url(#clip-lang-name)"><text x="45" y="52" class="m-label">Other</text></g>
+      <rect x="132" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="138" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="144" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="150" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="156" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="162" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="168" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="174" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="180" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="186" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="192" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="198" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="204" y="44" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="210" y="46" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="216" y="46" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="222" y="46" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="228" y="46" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="234" y="46" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="240" y="46" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="246" y="46" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/>
+      <text x="308" y="52" text-anchor="end" class="m-num">63.6%</text>
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2Q4ZDZjZiI+PHBhdGggZD0iTTIyLjI3IDE5LjM4NUgxLjczQTEuNzMgMS43MyAwIDAgMSAwIDE3LjY1NVY2LjM0NWExLjczIDEuNzMgMCAwIDEgMS43My0xLjczaDIwLjU0QTEuNzMgMS43MyAwIDAgMSAyNCA2LjM0NXYxMS4zMWExLjczIDEuNzMgMCAwIDEtMS43MyAxLjczek01Ljc2OSAxNS45MjN2LTQuNWwyLjMwOCAyLjg4NSAyLjMwNy0yLjg4NXY0LjVoMi4zMDhWOC4wNzhoLTIuMzA4bC0yLjMwNyAyLjg4NS0yLjMwOC0yLjg4NUgzLjQ2djcuODQ1ek0yMS4yMzIgMTJoLTIuMzA5VjguMDc3aC0yLjMwN1YxMmgtMi4zMDhsMy40NjEgNC4wMzl6Ii8+PC9zdmc+" x="24" y="67" width="14" height="14"/>
+      <g clip-path="url(#clip-lang-name)"><text x="45" y="78" class="m-label">Markdown</text></g>
+      <rect x="132" y="70" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="138" y="70" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="144" y="70" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="150" y="70" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="156" y="70" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="162" y="70" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="168" y="70" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="174" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="180" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="186" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="192" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="198" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="204" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="210" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="216" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="222" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="228" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="234" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="240" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="246" y="72" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/>
+      <text x="308" y="78" text-anchor="end" class="m-num">34.3%</text>
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOGI5MDlhIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InNxdWFyZSI+PHBvbHlsaW5lIHBvaW50cz0iOCA3IDMgMTIgOCAxNyIvPjxwb2x5bGluZSBwb2ludHM9IjE2IDcgMjEgMTIgMTYgMTciLz48bGluZSB4MT0iMTQiIHkxPSI1IiB4Mj0iMTAiIHkyPSIxOSIvPjwvc3ZnPg==" x="24" y="93" width="14" height="14"/>
+      <g clip-path="url(#clip-lang-name)"><text x="45" y="104" class="m-label">conf</text></g>
+      <rect x="132" y="96" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="138" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="144" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="150" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="156" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="162" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="168" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="174" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="180" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="186" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="192" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="198" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="204" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="210" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="216" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="222" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="228" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="234" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="240" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="246" y="98" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/>
+      <text x="308" y="104" text-anchor="end" class="m-num">1.2%</text>
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOGI5MDlhIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InNxdWFyZSI+PHBvbHlsaW5lIHBvaW50cz0iOCA3IDMgMTIgOCAxNyIvPjxwb2x5bGluZSBwb2ludHM9IjE2IDcgMjEgMTIgMTYgMTciLz48bGluZSB4MT0iMTQiIHkxPSI1IiB4Mj0iMTAiIHkyPSIxOSIvPjwvc3ZnPg==" x="24" y="119" width="14" height="14"/>
+      <g clip-path="url(#clip-lang-name)"><text x="45" y="130" class="m-label">Vim Script</text></g>
+      <rect x="132" y="122" width="4" height="8" fill="#EAE8E1" shape-rendering="crispEdges"/><rect x="138" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="144" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="150" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="156" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="162" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="168" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="174" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="180" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="186" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="192" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="198" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="204" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="210" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="216" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="222" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="228" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="234" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="240" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/><rect x="246" y="124" width="4" height="4" fill="#323640" shape-rendering="crispEdges"/>
+      <text x="308" y="130" text-anchor="end" class="m-num">0.8%</text>
+  <rect x="115" y="36" width="13" height="130" fill="url(#fade-right-dark)"/>
+
+  <line x1="24" y1="160.5" x2="308" y2="160.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="24" y="180" class="hdr">CURRENTLY WORKING ON</text>
+  <g clip-path="url(#clip-col1-proj)">
+    <text x="24" y="202" class="m-label">frtzhahn · encours · Unknown Project</text>
+    <text x="24" y="221" class="m-label">mocha</text>
+  </g>
+  <rect x="288" y="186" width="28" height="64" fill="url(#fade-right-dark)"/>
+
+  <text x="354" y="26" class="hdr">GITHUB STATS</text>
+  <text x="354" y="64" class="kpi">87%</text>
+  <text x="354" y="79" class="kpi-lbl">PULL REQUESTS</text>
+  <text x="354" y="90" class="kpi-lbl">MERGED</text>
+  <text x="446" y="64" class="kpi">95%</text>
+  <text x="446" y="79" class="kpi-lbl">CLOSED</text>
+  <text x="446" y="90" class="kpi-lbl">ISSUES</text>
+  <text x="518" y="64" class="kpi">1d</text>
+  <text x="518" y="79" class="kpi-lbl">COMMIT</text>
+  <text x="518" y="90" class="kpi-lbl">STREAK</text>
+
+  <line x1="354" y1="110.5" x2="568" y2="110.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="354" y="130" class="hdr">CODING METRICS</text>
+  <text x="354" y="156" class="m-sub">WEEKLY</text>
+  <text x="568" y="156" text-anchor="end" class="m-label">4h 11m</text>
+  <text x="354" y="178" class="m-sub">DAILY AVG</text>
+  <text x="568" y="178" text-anchor="end" class="m-label">50m/d</text>
+
+  <text x="612" y="26" class="hdr">MY WORKING SPACE</text>
+  <g clip-path="url(#clip-col3-ws)">
+
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBvbHlnb24gcG9pbnRzPSIxMiwzIDIxLDE5IDE1LjUsMTkgMTIsMTIuNSA4LjUsMTkgMywxOSIgZmlsbD0iIzllYzVmZSIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTguNSIgcj0iMiIgZmlsbD0iI2U4ZTZkZiIvPjwvc3ZnPg==" x="612" y="37" width="13" height="13"/>
+      <text x="630" y="48" class="m-label-sm">Antigravity CLI</text>
+      <image href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjOEI3NEU4IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+T2JzaWRpYW48L3RpdGxlPjxwYXRoIGQ9Ik0xOS4zNTUgMTguNTM4YTY4Ljk2NyA2OC45NTkgMCAwIDAgMS44NTgtMi45NTQuODEuODEgMCAwIDAtLjA2Mi0uOWMtLjUxNi0uNjg1LTEuNTA0LTIuMDc1LTIuMDQyLTMuMzYyLS41NTMtMS4zMjEtLjYzNi0zLjM3NS0uNjQtNC4zNzdhMS43MDcgMS43MDcgMCAwIDAtLjM1OC0xLjA1bC0zLjE5OC00LjA2NGEzLjc0NCAzLjc0NCAwIDAgMS0uMDc2LjU0M2MtLjEwNi41MDMtLjMwNyAxLjAwNC0uNTM2IDEuNS0uMTM0LjI5LS4yOS42LS40NDYuOTE0bC0uMzEuNjI2Yy0uNTE2IDEuMDY4LS45OTcgMi4yMjctMS4xMzIgMy41OS0uMTI0IDEuMjYuMDQ2IDIuNzMuODE1IDQuNDgxLjEyOC4wMTEuMjU3LjAyNS4zODYuMDQ0YTYuMzYzIDYuMzYzIDAgMCAxIDMuMzI2IDEuNTA1Yy45MTYuNzkgMS43NDQgMS45MjIgMi40MTUgMy41ek04LjE5OSAyMi41NjljLjA3My4wMTIuMTQ2LjAyLjIyLjAyLjc4LjAyNCAyLjA5NS4wOTIgMy4xNi4yOS44Ny4xNiAyLjU5My42NCA0LjAxIDEuMDU1IDEuMDgzLjMxNiAyLjE5OC0uNTQ4IDIuMzU1LTEuNjY0LjExNC0uODE0LjMzLTEuNzM1LjcyNS0yLjU4bC0uMDEuMDA1Yy0uNjctMS44Ny0xLjUyMi0zLjA3OC0yLjQxNi0zLjg0OWE1LjI5NSA1LjI5NSAwIDAgMC0yLjc3OC0xLjI1N2MtMS41NC0uMjE2LTIuOTUyLjE5LTMuODQuNDUuNTMyIDIuMjE4LjM2OCA0LjgyOS0xLjQyNSA3LjUzMXpNNS41MzMgOS45MzhjLS4wMjMuMS0uMDU2LjE5Ny0uMDk4LjI5TDIuODIgMTYuMDU5YTEuNjAyIDEuNjAyIDAgMCAwIC4zMTMgMS43NzJsNC4xMTYgNC4yNGMyLjEwMy0zLjEwMSAxLjc5Ni02LjAyLjgzNi04LjMtLjcyOC0xLjczLTEuODMyLTMuMDgxLTIuNTUtMy44MzF6TTkuMzIgMTQuMDFjLjYxNS0uMTgzIDEuNjA2LS40NjUgMi43NDUtLjUzNC0uNjgzLTEuNzI1LS44NDgtMy4yMzMtLjcxNi00LjU3Ny4xNTQtMS41NTIuNy0yLjg0NyAxLjIzNS0zLjk1LjExMy0uMjM1LjIyMy0uNDU0LjMyOC0uNjY0LjE0OS0uMjk3LjI4OC0uNTc3LjQxOS0uODYuMjE3LS40Ny4zNzktLjg4NS40Ni0xLjI3LjA4LS4zOC4wOC0uNzItLjAxNC0xLjA0My0uMDk1LS4zMjUtLjI5Ny0uNjc1LS42OC0xLjA2YTEuNiAxLjYgMCAwIDAtMS40NzUuMzZsLTQuOTUgNC40NTJhMS42MDIgMS42MDIgMCAwIDAtLjUxMy45NTJsLS40MjcgMi44M2MuNjcyLjU5IDIuMzI4IDIuMzE2IDMuMzM1IDQuNzExLjA5LjIxLjE3NS40My4yNTMuNjUzeiIvPjwvc3ZnPg==" x="612" y="59" width="13" height="13"/>
+      <text x="630" y="70" class="m-label-sm">Obsidian</text>
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij4gPGRlZnM+IDxsaW5lYXJHcmFkaWVudCBpZD0iYSIgeDE9IjAuNSIgeDI9IjAuNSIgeTE9IjAiIHkyPSIxIiBncmFkaWVudFRyYW5zZm9ybT0ibWF0cml4KDMyLjk1NzAzIDAgMCAxNTQuNzIyNjYgLjQyNiAuNDI2KSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPiA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxNmIwZWQiIHN0b3Atb3BhY2l0eT0iLjgiIC8+IDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzBmNTliMiIgc3RvcC1vcGFjaXR5PSIuODM1Mjk0IiAvPiA8L2xpbmVhckdyYWRpZW50PiA8bGluZWFyR3JhZGllbnQgaWQ9ImIiIHgxPSIwLjUiIHgyPSIwLjUiIHkxPSIwIiB5Mj0iMSIgZ3JhZGllbnRUcmFuc2Zvcm09Im1hdHJpeCgtMzMuNTkzNzUgMCAwIDE1NC43MjI2NiAxMjggLjQyNikiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4gPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjN2RiNjQzIiAvPiA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzNjc1MzMiIC8+IDwvbGluZWFyR3JhZGllbnQ+IDxsaW5lYXJHcmFkaWVudCBpZD0iYyIgeDE9IjAuNSIgeDI9IjAuNSIgeTE9IjAiIHkyPSIxIiBncmFkaWVudFRyYW5zZm9ybT0ibWF0cml4KDEwOS43MTQ4NCAwIDAgMTU0LjcyNjU2IDkuMzU1IC42MzcpIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+IDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzg4YzY0OSIgc3RvcC1vcGFjaXR5PSIuOCIgLz4gPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNDM5MjQwIiBzdG9wLW9wYWNpdHk9Ii44MzkyMTYiIC8+IDwvbGluZWFyR3JhZGllbnQ+IDwvZGVmcz4gPGcgZmlsbC1ydWxlPSJldmVub2RkIj4gPHBhdGggZmlsbD0idXJsKCNhKSIgZD0iTS40MjYgMzMuNzAzIDMzLjM4My40MjZ2MTU0LjcyMkwuNDI2IDEyMi4yNThabTAgMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuOTUgLS4zNTIpIHNjYWxlKC44MjYxNCkiIC8+IDxwYXRoIGZpbGw9InVybCgjYikiIGQ9Ik0xMjcuNzczIDM0IDk0LjQwNi40MjZsLjY3NiAxNTQuNzIyTDEyOCAxMjIuMjU0Wm0wIDAiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjk1IC0uMzUyKSBzY2FsZSguODI2MTQpIiAvPiA8cGF0aCBmaWxsPSJ1cmwoI2MpIiBkPSJtMzMuMzc5LjYzNyA4NS42OTEgMTMwLjc1LTIzLjk4IDIzLjk3Nkw5LjM1NSAyNC45MDNabTAgMCIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTAuOTUgLS4zNTIpIHNjYWxlKC44MjYxNCkiIC8+IDxwYXRoIGZpbGwtb3BhY2l0eT0iMC4xMjk0MTIiIGQ9Im0zOC41MyA1MC4wMS0uMDQgNC4yNDQtMjEuNzQzLTMyLjE4IDIuMDE0LTIuMDZ6bTAgMCIgLz4gPC9nPiA8L3N2Zz4K" x="612" y="81" width="13" height="13"/>
+      <text x="630" y="92" class="m-label-sm">Neovim</text>
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBvbHlnb24gcG9pbnRzPSIxMiwzIDIxLDE5IDE1LjUsMTkgMTIsMTIuNSA4LjUsMTkgMywxOSIgZmlsbD0iIzllYzVmZSIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTguNSIgcj0iMiIgZmlsbD0iI2U4ZTZkZiIvPjwvc3ZnPg==" x="612" y="103" width="13" height="13"/>
+      <text x="630" y="114" class="m-label-sm">Antigravity</text>
+  </g>
+  <rect x="798" y="32" width="22" height="110" fill="url(#fade-right-dark)"/>
+
+  <line x1="612" y1="140.5" x2="816" y2="140.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="612" y="160" class="hdr">ENVIRONMENT</text>
+  <g clip-path="url(#clip-col3-ws)">
+
+      <image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2U1YzA3YiI+PHBhdGggZD0iTTEyIDJDOS41IDIgOCA0IDggNi44YzAgMS40LjQgMi41LjQgMy4yIDAgMS4xLTEuOCAyLjktMi43IDUtLjcgMS42LS42IDMuNS4zIDQuNi42LjggMS42IDEuMiAyLjkgMS4yIDEgMCAyLS4zIDMuMS0uM3MyLjEuMyAzLjEuM2MxLjMgMCAyLjMtLjQgMi45LTEuMi45LTEuMSAxLTMgLjMtNC42LS45LTIuMS0yLjctMy45LTIuNy01IDAtLjcuNC0xLjguNC0zLjJDMTYgNCAxNC41IDIgMTIgMnptLTEuNSA0LjJhLjkuOSAwIDEgMSAwIDEuOC45LjkgMCAwIDEgMC0xLjh6bTMgMGEuOS45IDAgMSAxIDAgMS44LjkuOSAwIDAgMSAwLTEuOHpNMTIgOC44YzEuMSAwIDIgLjYgMiAxLjEgMCAuNi0xIC45LTIgLjlzLTItLjMtMi0uOWMwLS41LjktMS4xIDItMS4xem0wIDMuMmMxLjggMCAzLjIgMS44IDMuMiA0LjEgMCAxLjctMS4xIDIuOS0zLjIgMi45cy0zLjItMS4yLTMuMi0yLjljMC0yLjMgMS40LTQuMSAzLjItNC4xeiIvPjwvc3ZnPg==" x="612" y="169" width="13" height="13"/>
+      <text x="630" y="180" class="m-label-sm">Linux</text>
+  </g>
+  <rect x="798" y="166" width="22" height="42" fill="url(#fade-right-dark)"/>
+</svg>

@@ -8,9 +8,7 @@
 <!-- </div> -->
 <!-- Unified Profile Terminal Widget -->
 <!-- PROFILE_WIDGET:START -->
-<a href="https://wakatime.com/@frtzhahn">
-<img src="./profile.svg" width="100%" alt="aldrin@frtzhahn terminal dashboard" />
-</a>
+<a href="https://wakatime.com/@frtzhahn"><img src="./.github/assets/sugarcubs_cozy.webp" width="100%" alt="aldrin@frtzhahn banner" /><img src="./profile_stats.svg" width="100%" alt="aldrin@frtzhahn terminal dashboard" /></a>
 <!-- PROFILE_WIDGET:END -->
 
 
