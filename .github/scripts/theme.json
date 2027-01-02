@@ -2,6 +2,8 @@
   "banner_theme": "dev_room",
   "available_themes": [
     "dev_room",
-    "scenery"
+    "scenery",
+    "sugarcubs_chick",
+    "sugarcubs_cozy"
   ]
 }
