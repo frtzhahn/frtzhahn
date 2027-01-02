@@ -1,157 +1,464 @@
 #!/usr/bin/env python3
 """
 update_waka_svg.py
-Dynamically builds a Pure Native SVG terminal dashboard (profile.svg) for GitHub Readme.
-Eliminates <foreignObject> entirely to fix iOS/iPadOS WebKit rendering bugs (WebKit #23113).
-Maintains Gruvbox Dark aesthetic and 10.0-second One-Shot entrance animation timeline.
-Features smooth continuous typography unmasking and synchronized Gruvbox Bright Aqua vertical cursor bars.
+Generates the Pure Native animated SVG GitHub profile widget (profile.svg).
+
+Features:
+  - Switchable pixel-art banner themes controlled by .github/scripts/theme.json:
+      * "dev_room": Cozy animated dev room with orbiting Sun & upright Crescent Moon,
+        sun-tracking window light beams, Mocha & Latte plushies, attachable warm
+        under-shelf work lamp, gunmetal PC tower with CachyOS decal & fast-forwarded
+        time-lapse Pomodoro timer, 3-pane split tmux streaming agents, grounded
+        back-view dev with 2-beat realistic coffee sip, and orange tabby window routine.
+      * "scenery": Standalone mountain, pine grove, hilltop cabin, and reflective lake
+        banner driven by the same smooth 20s rotating-clock Sun & Moon loop.
+  - Pure native SVG + CSS @keyframes (zero <foreignObject>, zero JS, WebKit-safe).
+  - 3-tier resilient icon resolver:
+      1. Local .github/scripts/icon_cache.json (auto-brightened for #0D0E10)
+      2. Automatic CDN fetch (Simple Icons) on cache miss during CI, auto-brightened
+         when dark and persisted back to icon_cache.json
+      3. Built-in monochrome fallback icon (</>)
+  - Dynamic vertical height responsiveness driven strictly by live WakaTime telemetry
+    and GitHub GraphQL stats (no recycled static OS lists).
 """
 
-import json
-import os
-import sys
-import re
-import xml.etree.ElementTree as ET
+import argparse
+import base64
 import html
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+import xml.etree.ElementTree as ET
 
 
-# ===========================================================================
-# THEME CONFIGURATION
-# To switch themes, uncomment the desired THEME dictionary and comment out the other.
-# ===========================================================================
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+THEME_CONFIG_PATH = os.path.join(SCRIPT_DIR, "theme.json")
+ICON_CACHE_PATH = os.path.join(SCRIPT_DIR, "icon_cache.json")
+SKILLS_PATH = os.path.join(SCRIPT_DIR, "skills.json")
+GH_STATS_CACHE_PATH = os.path.join(SCRIPT_DIR, "github_stats.json")
 
-# --- Tokyo Night (Original) ---
-# THEME = {
-#     'name': 'Tokyo Night',
-#     'bg': '#1a1b26',
-#     'header_bg': '#1f2335',
-#     'tab_bg': '#16161e',
-#     'border': '#414868',
-#     'divider': '#24283b',
-#     'bar_bg': '#24283b',
-#     'fg': '#a9b1d6',
-#     'fg_muted': '#565f89',
-#     'fg_subtle': '#414868',
-#     'prompt_host': '#bb9af7',
-#     'prompt_colon': '#a9b1d6',
-#     'prompt_dir': '#7aa2f7',
-#     'cmd': '#7aa2f7',
-#     'cursor': '#7aa2f7',
-#     'tab_accent': '#7aa2f7',
-#     'content_cursor': '#7aa2f7',
-#     'fastfetch_spec_label': '#7aa2f7',
-#     'fastfetch_course_hdr': '#7aa2f7',
-#     'pr_bar': '#bb9af7',
-#     'issue_bar': '#7aa2f7',
-#     'streak_bar': '#73daca',
-#     'bio_line': '#9ece6a',
-#     'bio_accent': '#bb9af7',
-#     'section_title': '#565f89',
-#     'waka_lang_name': '#7aa2f7',
-#     'stat_bullet': '#414868',
-#     'stat_project': '#7dcfff',
-#     'perf_time_label': '#7aa2f7',
-#     'perf_avg_label': '#9ece6a',
-#     'skills_hdr': '#565f89',
-#     'footer_text': '#414868',
-#     'footer_badge': '#bb9af7',
-#     'dot_red': '#f7768e',
-#     'dot_yellow': '#e0af68',
-#     'dot_green': '#9ece6a',
-# }
-
-# --- Gruvbox Dark (Active) ---
-THEME = {
-    'name': 'Gruvbox Dark',
-    'bg': '#282828',             # dark0
-    'header_bg': '#1d2021',      # dark0_hard
-    'tab_bg': '#282828',         # dark0 active tab background
-    'border': '#504945',         # dark2
-    'divider': '#3c3836',        # dark1
-    'bar_bg': '#3c3836',         # dark1
-    'fg': '#ebdbb2',             # light1
-    'fg_muted': '#a89984',       # light4
-    'fg_subtle': '#928374',      # gray
-    'prompt_host': '#d3869b',    # bright purple
-    'prompt_colon': '#a89984',   # light4
-    'prompt_dir': '#83a598',     # bright blue
-    'cmd': '#8ec07c',            # bright aqua
-    'cursor': '#fe8019',         # bright orange
-    'tab_accent': '#fe8019',     # bright orange
-    'content_cursor': '#8ec07c', # bright aqua for content cursor bar
-    'fastfetch_spec_label': '#83a598',  # bright blue
-    'fastfetch_course_hdr': '#fabd2f',  # bright yellow
-    'pr_bar': '#d3869b',         # bright purple
-    'issue_bar': '#83a598',      # bright blue
-    'streak_bar': '#8ec07c',     # bright aqua
-    'bio_line': '#b8bb26',       # bright green
-    'bio_accent': '#fabd2f',     # bright yellow
-    'section_title': '#fe8019',  # bright orange
-    'waka_lang_name': '#83a598', # bright blue
-    'stat_bullet': '#928374',    # gray
-    'stat_project': '#8ec07c',   # bright aqua
-    'perf_time_label': '#83a598',# bright blue
-    'perf_avg_label': '#b8bb26', # bright green
-    'skills_hdr': '#fe8019',     # bright orange
-    'footer_text': '#928374',    # gray
-    'footer_badge': '#d3869b',   # bright purple
-    'dot_red': '#fb4934',        # bright red
-    'dot_yellow': '#fabd2f',     # bright yellow
-    'dot_green': '#b8bb26',      # bright green
+# Fallback snapshot seeded from the latest live WakaTime run (used only when stats.json
+# is absent during local runs; GitHub Actions always provides a fresh stats.json).
+DEFAULT_WAKATIME_SNAPSHOT = {
+    "languages": [
+        {"name": "Markdown", "percent": 76.3},
+        {"name": "Other", "percent": 23.7},
+    ],
+    "editors": [
+        {"name": "Obsidian"},
+        {"name": "Antigravity CLI"},
+        {"name": "Neovim"},
+        {"name": "Antigravity"},
+    ],
+    "operating_systems": [
+        {"name": "Linux"},
+    ],
+    "projects": [
+        {"name": "encours"},
+        {"name": "frtzhahn"},
+        {"name": "mocha"},
+    ],
+    "human_readable_total_including_other_language": "1 hr 26 mins",
+    "human_readable_daily_average_including_other_language": "21 mins",
 }
 
+# Crisp 5x7 Pixel Bitmap Font (FRTZHAHN display wordmark)
+FONT_5X7 = {
+    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+    "Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+    " ": ["000", "000", "000", "000", "000", "000", "000"],
+}
+
+
+def bitmap_wordmark_path(text, x0, y0, scale=3, letter_gap=1):
+    paths = []
+    cx = x0
+    for ch in text.upper():
+        glyph = FONT_5X7.get(ch, FONT_5X7[" "])
+        gw = len(glyph[0])
+        for r, row in enumerate(glyph):
+            c = 0
+            while c < gw:
+                if row[c] == "1":
+                    c0 = c
+                    while c < gw and row[c] == "1":
+                        c += 1
+                    paths.append(
+                        f"M{cx + c0 * scale} {y0 + r * scale}"
+                        f"h{(c - c0) * scale}v{scale}h-{(c - c0) * scale}Z"
+                    )
+                else:
+                    c += 1
+        cx += (gw + letter_gap) * scale
+    return "".join(paths)
+
+
 # ---------------------------------------------------------------------------
-# 1. Mascot Vector Data Loader
+# Compact Run-Length Pixel Canvas Compiler
 # ---------------------------------------------------------------------------
-def load_mocha_mascot(x=20, y=74):
-    """Loads Mocha mascot SVG vector paths from .github/assets/mocha.svg with explicit viewport coordinates."""
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    candidates = [
-        os.path.join(script_dir, '..', 'assets', 'mocha.svg'),
-        '.github/assets/mocha.svg',
-        os.path.join(script_dir, 'assets', 'mocha.svg')
-    ]
-    for p in candidates:
-        if os.path.exists(p):
+class PixelCanvas:
+    def __init__(self, cols, rows):
+        self.cols = cols
+        self.rows = rows
+        self.grid = [[None] * cols for _ in range(rows)]
+
+    def px(self, x, y, color):
+        if 0 <= x < self.cols and 0 <= y < self.rows:
+            self.grid[y][x] = color
+
+    def rect(self, x, y, w, h, color):
+        x0, x1 = max(0, x), min(self.cols, x + w)
+        for yy in range(max(0, y), min(self.rows, y + h)):
+            row = self.grid[yy]
+            for xx in range(x0, x1):
+                row[xx] = color
+
+    def sprite(self, x0, y0, lines, palette):
+        for dy, line in enumerate(lines):
+            for dx, ch in enumerate(line):
+                if ch in palette:
+                    self.px(x0 + dx, y0 + dy, palette[ch])
+
+    def line(self, x0, y0, x1, y1, color):
+        dx = abs(x1 - x0)
+        dy = -abs(y1 - y0)
+        sx = 1 if x0 < x1 else -1
+        sy = 1 if y0 < y1 else -1
+        err = dx + dy
+        x, y = x0, y0
+        while True:
+            self.px(x, y, color)
+            if x == x1 and y == y1:
+                break
+            e2 = 2 * err
+            if e2 >= dy:
+                err += dy
+                x += sx
+            if e2 <= dx:
+                err += dx
+                y += sy
+
+    def to_svg_paths(self, scale=2, ox=0, oy=0):
+        by_color = {}
+        for y in range(self.rows):
+            row = self.grid[y]
+            x = 0
+            while x < self.cols:
+                c = row[x]
+                if c is not None:
+                    x0 = x
+                    while x < self.cols and row[x] == c:
+                        x += 1
+                    by_color.setdefault(c, []).append(
+                        f"M{ox + x0 * scale} {oy + y * scale}"
+                        f"h{(x - x0) * scale}v{scale}h-{(x - x0) * scale}Z"
+                    )
+                else:
+                    x += 1
+        return "\n".join(
+            f'<path d="{"".join(segs)}" fill="{c}" shape-rendering="crispEdges"/>'
+            for c, segs in by_color.items()
+        )
+
+
+def build_sky_bands_svg(x, y, w, h, colors):
+    bh = h / len(colors)
+    out = []
+    for i, c in enumerate(colors):
+        yy = int(round(y + i * bh))
+        ny = int(round(y + (i + 1) * bh))
+        out.append(
+            f'<rect x="{x}" y="{yy}" width="{w}" height="{ny - yy}" '
+            f'fill="{c}" shape-rendering="crispEdges"/>'
+        )
+    return "\n        ".join(out)
+
+
+# ---------------------------------------------------------------------------
+# 3-Tier Resilient Icon Resolver (Cache -> Simple Icons CDN -> Fallback)
+# ---------------------------------------------------------------------------
+def b64_svg(svg_str):
+    return "data:image/svg+xml;base64," + base64.b64encode(svg_str.encode("utf-8")).decode("ascii")
+
+
+FALLBACK_ICON_URI = b64_svg(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+    'stroke="#8b909a" stroke-width="2.2" stroke-linecap="square">'
+    '<polyline points="8 7 3 12 8 17"/>'
+    '<polyline points="16 7 21 12 16 17"/>'
+    '<line x1="14" y1="5" x2="10" y2="19"/>'
+    "</svg>"
+)
+
+ICON_ALIASES = {
+    "antigravity cli": "antigravity",
+    "vs code": "vscode",
+    "visual studio code": "vscode",
+    "code": "vscode",
+    "intellij": "idea",
+    "intellij idea": "idea",
+    "html": "html5",
+    "js": "javascript",
+    "jsx": "react",
+    "ts": "typescript",
+    "tsx": "typescript",
+    "py": "python",
+    "sh": "bash",
+    "shell": "bash",
+    "shell script": "bash",
+    "bash": "gnubash",
+    "windows": "windows 10",
+    "windows 11": "windows 10",
+    "mac": "macos",
+    "darwin": "macos",
+    "arch": "arch wsl",
+    "arch linux": "arch wsl",
+    "cachy": "cachyos",
+    "c++": "cplusplus",
+    "cpp": "cplusplus",
+    "c#": "csharp",
+    "cs": "csharp",
+    "yml": "yaml",
+    "md": "markdown",
+    "tex": "latex",
+}
+
+SIMPLE_ICONS_SLUGS = {
+    "python": "python",
+    "typescript": "typescript",
+    "rust": "rust",
+    "go": "go",
+    "golang": "go",
+    "lua": "lua",
+    "cplusplus": "cplusplus",
+    "csharp": "dotnet",
+    "php": "php",
+    "ruby": "ruby",
+    "swift": "swift",
+    "kotlin": "kotlin",
+    "dart": "dart",
+    "flutter": "flutter",
+    "react": "react",
+    "vue": "vuedotjs",
+    "svelte": "svelte",
+    "json": "json",
+    "yaml": "yaml",
+    "toml": "toml",
+    "docker": "docker",
+    "dockerfile": "docker",
+    "sql": "postgresql",
+    "mysql": "mysql",
+    "sqlite": "sqlite",
+    "gnubash": "gnubash",
+    "zsh": "zsh",
+    "macos": "apple",
+    "ios": "apple",
+    "ubuntu": "ubuntu",
+    "fedora": "fedora",
+    "debian": "debian",
+    "nixos": "nixos",
+    "zed": "zedindustries",
+    "emacs": "gnuemacs",
+    "sublime text": "sublimetext",
+    "cursor": "cursor",
+    "windsurf": "windsurf",
+    "latex": "latex",
+    "zig": "zig",
+    "haskell": "haskell",
+    "elixir": "elixir",
+    "scss": "sass",
+    "sass": "sass",
+    "tailwind": "tailwindcss",
+    "nodejs": "nodedotjs",
+    "node": "nodedotjs",
+    "cmake": "cmake",
+    "makefile": "gnu",
+    "make": "gnu",
+}
+
+
+def _hex_luminance(hex_color):
+    h = hex_color.lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    if len(h) != 6:
+        return 128.0
+    try:
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    except ValueError:
+        return 128.0
+
+
+def normalize_svg_for_dark_bg(raw_svg):
+    """Brightens dark or uncolored SVG fills so icons read crisply on #0D0E10."""
+    raw = raw_svg.strip()
+    if "<svg" not in raw:
+        return None
+    # Replace dark hex fills (< 75 luminance) with clean warm off-white
+    def _brighten_match(m):
+        prefix, col = m.group(1), m.group(2)
+        if _hex_luminance(col) < 75.0:
+            return f"{prefix}#D8D6CF"
+        return m.group(0)
+
+    raw = re.sub(r'(fill\s*=\s*["\'])(#[0-9a-fA-F]{3,6})(?=["\'])', _brighten_match, raw)
+    # If <svg> has no fill attribute at all (defaults to black in SVG), set crisp #D8D6CF
+    svg_open = re.search(r"<svg\b[^>]*>", raw)
+    if svg_open and "fill=" not in svg_open.group(0) and "fill=" not in raw:
+        raw = raw.replace("<svg", '<svg fill="#D8D6CF"', 1)
+    return raw
+
+
+class IconResolver:
+    def __init__(self, cache_path=ICON_CACHE_PATH, skills_path=SKILLS_PATH, allow_fetch=True):
+        self.cache_path = cache_path
+        self.allow_fetch = allow_fetch
+        self.dirty = False
+        self.icons = {}
+
+        if os.path.exists(skills_path):
             try:
-                with open(p, 'r', encoding='utf-8') as f:
-                    content = f.read()
-                    inner = re.search(r'<svg[^>]*>(.*?)</svg>', content, re.DOTALL)
-                    if inner:
-                        return f'<svg x="{x}" y="{y}" width="120" height="120" viewBox="0 0 500 500">\n{inner.group(1)}\n        </svg>'
+                raw_skills = json.load(open(skills_path, "r", encoding="utf-8"))
+                for group in raw_skills.values():
+                    for item in group:
+                        self.icons[item["name"].strip().lower()] = item["icon"]
             except Exception as e:
-                print(f"Warning: Failed reading {p}: {e}", file=sys.stderr)
-    raise FileNotFoundError("Could not find .github/assets/mocha.svg mascot vector file.")
+                print(f"Warning: failed reading skills.json ({e})", file=sys.stderr)
+
+        if os.path.exists(cache_path):
+            try:
+                cached = json.load(open(cache_path, "r", encoding="utf-8"))
+                if isinstance(cached, dict):
+                    self.icons.update({k.lower(): v for k, v in cached.items()})
+            except Exception as e:
+                print(f"Warning: failed reading icon_cache.json ({e})", file=sys.stderr)
+
+        self.icons.setdefault("other", FALLBACK_ICON_URI)
+
+    def _fetch_remote_icon(self, key):
+        slug = SIMPLE_ICONS_SLUGS.get(key)
+        if not slug:
+            slug = re.sub(r"[^a-z0-9]", "", key)
+        if not slug or len(slug) < 2:
+            return None
+
+        url = f"https://cdn.simpleicons.org/{slug}"
+        req = urllib.request.Request(url, headers={"User-Agent": "frtzhahn-profile-widget/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if resp.status != 200:
+                    return None
+                raw = resp.read().decode("utf-8", errors="ignore")
+                normalized = normalize_svg_for_dark_bg(raw)
+                if not normalized:
+                    return None
+                ET.fromstring(normalized)
+                return b64_svg(normalized)
+        except (urllib.error.URLError, ET.ParseError, TimeoutError, OSError):
+            return None
+
+    def resolve(self, name):
+        key = name.strip().lower()
+        if not key:
+            return self.icons["other"]
+        if key in self.icons:
+            return self.icons[key]
+
+        alias = ICON_ALIASES.get(key)
+        if alias and alias in self.icons:
+            return self.icons[alias]
+
+        # Partial substring checks for common families
+        if "antigravity" in key and "antigravity" in self.icons:
+            return self.icons["antigravity"]
+        if "windows" in key and "windows 10" in self.icons:
+            return self.icons["windows 10"]
+        if "cachy" in key and "cachyos" in self.icons:
+            return self.icons["cachyos"]
+        if "arch" in key and "arch wsl" in self.icons:
+            return self.icons["arch wsl"]
+        if "linux" in key and "linux" in self.icons:
+            return self.icons["linux"]
+        if "nvim" in key and "neovim" in self.icons:
+            return self.icons["neovim"]
+
+        # Tier 2: Auto-fetch from Simple Icons CDN and cache locally for CI persistence
+        if self.allow_fetch:
+            lookup_key = alias or key
+            fetched = self._fetch_remote_icon(lookup_key)
+            if fetched:
+                self.icons[key] = fetched
+                self.dirty = True
+                return fetched
+
+        return self.icons["other"]
+
+    def save_if_dirty(self):
+        if not self.dirty:
+            return
+        try:
+            ordered = dict(sorted(self.icons.items()))
+            with open(self.cache_path, "w", encoding="utf-8") as f:
+                json.dump(ordered, f, indent=2)
+                f.write("\n")
+        except Exception as e:
+            print(f"Warning: failed persisting icon_cache.json ({e})", file=sys.stderr)
+
+
+# ---------------------------------------------------------------------------
+# Theme Config & Live Data Loaders
+# ---------------------------------------------------------------------------
+def load_theme_name(cli_override=None):
+    if cli_override:
+        return cli_override.strip().lower()
+    if os.path.exists(THEME_CONFIG_PATH):
+        try:
+            cfg = json.load(open(THEME_CONFIG_PATH, "r", encoding="utf-8"))
+            name = str(cfg.get("banner_theme", "dev_room")).strip().lower()
+            if name in ("dev_room", "scenery"):
+                return name
+            print(f"Warning: unknown banner_theme '{name}' in theme.json; defaulting to dev_room", file=sys.stderr)
+        except Exception as e:
+            print(f"Warning: failed reading theme.json ({e}); defaulting to dev_room", file=sys.stderr)
+    return "dev_room"
+
 
 def fetch_github_stats(username="frtzhahn"):
-    """
-    Fetches PR, issue, and commit streak metrics from GitHub GraphQL API.
-    Falls back gracefully to cached/sensible defaults if offline or unauthenticated.
-    """
-    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
-
+    """Fetches PR, issue, and commit streak metrics from GitHub GraphQL API with cache fallback."""
     defaults = {
-        'pr_pct': 82.0,
-        'pr_str': '82% (Merged)',
-        'issue_pct': 65.0,
-        'issue_str': '65% (Closed)',
-        'streak_pct': 88.0,
-        'streak_str': '88% (Goal: 365)'
+        "pr_pct": 80.0,
+        "pr_str": "80% (Merged)",
+        "issue_pct": 100.0,
+        "issue_str": "100% (Closed)",
+        "streak_pct": 5.2,
+        "streak_str": "5.2% (Goal: 365)",
+        "streak_days": 19,
     }
 
-    cache_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'github_stats.json')
-    if os.path.exists(cache_file):
+    if os.path.exists(GH_STATS_CACHE_PATH):
         try:
-            with open(cache_file, 'r', encoding='utf-8') as f:
-                cached = json.load(f)
+            cached = json.load(open(GH_STATS_CACHE_PATH, "r", encoding="utf-8"))
+            if isinstance(cached, dict):
                 defaults.update(cached)
         except Exception:
             pass
 
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
         try:
-            import subprocess
-            proc = subprocess.run(['gh', 'auth', 'token'], capture_output=True, text=True, timeout=2)
+            proc = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=2)
             if proc.returncode == 0 and proc.stdout.strip():
                 token = proc.stdout.strip()
         except Exception:
@@ -163,18 +470,10 @@ def fetch_github_stats(username="frtzhahn"):
     query = """
     query($login: String!) {
       user(login: $login) {
-        pullRequests(first: 1) {
-          totalCount
-        }
-        mergedPRs: pullRequests(states: [MERGED], first: 1) {
-          totalCount
-        }
-        issues(first: 1) {
-          totalCount
-        }
-        closedIssues: issues(states: [CLOSED], first: 1) {
-          totalCount
-        }
+        pullRequests(first: 1) { totalCount }
+        mergedPRs: pullRequests(states: [MERGED], first: 1) { totalCount }
+        issues(first: 1) { totalCount }
+        closedIssues: issues(states: [CLOSED], first: 1) { totalCount }
         contributionsCollection {
           contributionCalendar {
             weeks {
@@ -188,53 +487,41 @@ def fetch_github_stats(username="frtzhahn"):
       }
     }
     """
-    import urllib.request
-    req_data = json.dumps({'query': query, 'variables': {'login': username}}).encode('utf-8')
+    req_data = json.dumps({"query": query, "variables": {"login": username}}).encode("utf-8")
     req = urllib.request.Request(
-        'https://api.github.com/graphql',
+        "https://api.github.com/graphql",
         data=req_data,
         headers={
-            'Authorization': f'Bearer {token}',
-            'Content-Type': 'application/json',
-            'User-Agent': 'frtzhahn-profile-widget'
-        }
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "frtzhahn-profile-widget",
+        },
     )
 
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
-            res = json.loads(resp.read().decode('utf-8'))
-            user = res.get('data', {}).get('user', {})
+            res = json.loads(resp.read().decode("utf-8"))
+            user = res.get("data", {}).get("user", {})
             if not user:
                 return defaults
 
-            # 1. Pull Requests
-            total_prs = user.get('pullRequests', {}).get('totalCount', 0)
-            merged_prs = user.get('mergedPRs', {}).get('totalCount', 0)
-            if total_prs > 0:
-                pr_pct = round((merged_prs / total_prs) * 100, 1)
-                pr_str = f"{int(pr_pct) if pr_pct.is_integer() else pr_pct}% (Merged)"
-            else:
-                pr_pct = defaults['pr_pct']
-                pr_str = defaults['pr_str']
+            total_prs = user.get("pullRequests", {}).get("totalCount", 0)
+            merged_prs = user.get("mergedPRs", {}).get("totalCount", 0)
+            pr_pct = round((merged_prs / total_prs) * 100, 1) if total_prs > 0 else defaults["pr_pct"]
+            pr_str = f"{int(pr_pct) if float(pr_pct).is_integer() else pr_pct}% (Merged)"
 
-            # 2. Issues Solved
-            total_issues = user.get('issues', {}).get('totalCount', 0)
-            closed_issues = user.get('closedIssues', {}).get('totalCount', 0)
-            if total_issues > 0:
-                issue_pct = round((closed_issues / total_issues) * 100, 1)
-                issue_str = f"{int(issue_pct) if issue_pct.is_integer() else issue_pct}% (Closed)"
-            else:
-                issue_pct = defaults['issue_pct']
-                issue_str = defaults['issue_str']
+            total_issues = user.get("issues", {}).get("totalCount", 0)
+            closed_issues = user.get("closedIssues", {}).get("totalCount", 0)
+            issue_pct = round((closed_issues / total_issues) * 100, 1) if total_issues > 0 else defaults["issue_pct"]
+            issue_str = f"{int(issue_pct) if float(issue_pct).is_integer() else issue_pct}% (Closed)"
 
-            # 3. Commit Streak
-            weeks = user.get('contributionsCollection', {}).get('contributionCalendar', {}).get('weeks', [])
+            weeks = user.get("contributionsCollection", {}).get("contributionCalendar", {}).get("weeks", [])
             days = []
             for w in weeks:
-                for d in w.get('contributionDays', []):
-                    days.append((d.get('date'), d.get('contributionCount', 0)))
-
+                for d in w.get("contributionDays", []):
+                    days.append((d.get("date"), d.get("contributionCount", 0)))
             days.sort(key=lambda x: x[0])
+
             streak = 0
             if days:
                 rev_days = list(reversed(days))
@@ -246,956 +533,1540 @@ def fetch_github_stats(username="frtzhahn"):
                     else:
                         break
 
-            if streak > 0:
-                streak_pct = min(round((streak / 365.0) * 100, 1), 100.0)
-                streak_str = f"{int(streak_pct) if streak_pct.is_integer() else streak_pct}% (Goal: 365)"
-            else:
-                streak_pct = defaults['streak_pct']
-                streak_str = defaults['streak_str']
+            streak_days = streak if streak > 0 else defaults.get("streak_days", 0)
+            streak_pct = min(round((streak_days / 365.0) * 100, 1), 100.0) if streak_days > 0 else defaults["streak_pct"]
+            streak_str = f"{int(streak_pct) if float(streak_pct).is_integer() else streak_pct}% (Goal: 365)"
 
             stats_result = {
-                'pr_pct': pr_pct,
-                'pr_str': pr_str,
-                'issue_pct': issue_pct,
-                'issue_str': issue_str,
-                'streak_pct': streak_pct,
-                'streak_str': streak_str,
-                'streak_days': streak
+                "pr_pct": pr_pct,
+                "pr_str": pr_str,
+                "issue_pct": issue_pct,
+                "issue_str": issue_str,
+                "streak_pct": streak_pct,
+                "streak_str": streak_str,
+                "streak_days": streak_days,
             }
-
             try:
-                with open(cache_file, 'w', encoding='utf-8') as f:
+                with open(GH_STATS_CACHE_PATH, "w", encoding="utf-8") as f:
                     json.dump(stats_result, f, indent=2)
+                    f.write("\n")
             except Exception:
                 pass
-
             return stats_result
     except Exception as e:
-        print(f"Warning: GitHub GraphQL fetch failed ({e}); using cached/fallback metrics.", file=sys.stderr)
+        print(f"Warning: GitHub GraphQL fetch failed ({e}); using cached metrics.", file=sys.stderr)
         return defaults
 
 
+def load_wakatime_stats(stats_file=None):
+    """Loads WakaTime stats from stats.json, falling back cleanly to latest snapshot."""
+    candidates = [stats_file] if stats_file else [
+        os.path.join(REPO_ROOT, "stats.json"),
+        "stats.json",
+    ]
+    for path in candidates:
+        if path and os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+                    if isinstance(raw, dict) and "data" in raw:
+                        return raw["data"]
+                    if isinstance(raw, dict) and "languages" in raw:
+                        return raw
+            except Exception as e:
+                print(f"Warning: failed to load {path}: {e}", file=sys.stderr)
+    return DEFAULT_WAKATIME_SNAPSHOT
+
+
+def format_duration_compact(raw_str, per_day=False):
+    """Converts WakaTime human strings like '1 hr 26 mins' into crisp '1h 26m' / '21m/d'."""
+    text = (raw_str or "").strip()
+    if not text:
+        return "0m/d" if per_day else "0m"
+    hrs = re.search(r"(\d+)\s*hrs?", text)
+    mins = re.search(r"(\d+)\s*mins?", text)
+    secs = re.search(r"(\d+)\s*secs?", text)
+    parts = []
+    if hrs and int(hrs.group(1)) > 0:
+        parts.append(f"{int(hrs.group(1))}h")
+    if mins and int(mins.group(1)) > 0:
+        parts.append(f"{int(mins.group(1))}m")
+    if not parts:
+        if secs and int(secs.group(1)) > 0:
+            parts.append(f"{int(secs.group(1))}s")
+        else:
+            parts.append("0m")
+    out = " ".join(parts)
+    return f"{out}/d" if per_day else out
+
+
+def truncate_label(text, max_chars):
+    if len(text) <= max_chars:
+        return text
+    return text[: max_chars - 1].rstrip() + "…"
+
+
 # ---------------------------------------------------------------------------
-# 2. Dynamic Data Extractors & Normalizers
+# BANNER THEME 1: COZY DEV ROOM (v13 Final Handcrafted Pixel Art)
 # ---------------------------------------------------------------------------
-def load_wakatime_stats():
-    """Loads WakaTime stats from stats.json or returns default fallback."""
-    stats_file = 'stats.json'
-    if os.path.exists(stats_file):
-        try:
-            with open(stats_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-                return data.get('data', {})
-        except Exception as e:
-            print(f"Warning: Failed to load {stats_file}: {e}", file=sys.stderr)
+def build_dev_room_banner():
+    COLS, ROWS, S = 420, 94, 2
+    WX, WY, WW, WH = 296, 10, 76, 40
 
-    # Fallback to current stats if available
-    scratch_stats = '/home/mocha/.gemini/antigravity/brain/9902bcb0-2b7f-4bc0-a254-6c48f68c12a2/scratch/current_stats.json'
-    if os.path.exists(scratch_stats):
-        try:
-            with open(scratch_stats, 'r', encoding='utf-8') as f:
-                raw = json.load(f)
-                return {
-                    'languages': raw.get('languages', []),
-                    'editors': [{'name': x} for x in raw.get('editors', [])],
-                    'projects': [{'name': x} for x in raw.get('projects', [])],
-                    'operating_systems': [{'name': x} for x in raw.get('os', [])],
-                    'human_readable_total_including_other_language': raw.get('stat_time', '24 hrs 33 mins').replace(' total', ''),
-                    'human_readable_daily_average_including_other_language': raw.get('stat_avg', '4 hrs 5 mins').replace(' / day', '')
-                }
-        except Exception:
-            pass
+    room = PixelCanvas(COLS, ROWS)
 
-    return {}
+    # Dark indigo-slate brick bedroom wall
+    for y in range(0, 56):
+        for x in range(120, COLS):
+            if WX <= x < WX + WW and WY <= y < WY + WH:
+                continue
+            is_h = (y % 8 == 0)
+            is_v = ((x + (8 if (y // 8) % 2 else 0)) % 16 == 0)
+            room.px(x, y, "#161B2A" if (is_h or is_v) else "#1C2235")
 
-def load_skills():
-    """Loads skills from .github/scripts/skills.json."""
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    candidates = [
-        os.path.join(script_dir, 'skills.json'),
-        '.github/scripts/skills.json',
-        '/home/mocha/.gemini/antigravity/brain/9902bcb0-2b7f-4bc0-a254-6c48f68c12a2/scratch/skills_data.json'
+    # Ceiling trim and lower wood wainscoting
+    room.rect(120, 0, COLS - 120, 2, "#262B3F")
+    room.rect(120, 2, COLS - 120, 1, "#121521")
+    room.rect(120, 55, COLS - 120, 1, "#33384D")
+    room.rect(120, 56, COLS - 120, 1, "#1E2232")
+    room.rect(120, 57, COLS - 120, 12, "#171A26")
+    for px_p in range(132, COLS - 8, 22):
+        room.rect(px_p, 59, 16, 8, "#1E2233")
+        room.rect(px_p + 1, 60, 14, 6, "#151824")
+
+    # Hanging Wooden Chess Board
+    room.rect(158, 5, 26, 26, "#4D3329")
+    room.rect(159, 6, 24, 24, "#6B483A")
+    room.rect(160, 7, 22, 22, "#2C1D18")
+    room.rect(161, 8, 20, 20, "#3D2820")
+    for r in range(8):
+        for c in range(8):
+            sq_col = "#DFD3BA" if (r + c) % 2 == 0 else "#6B4A3B"
+            room.rect(163 + c * 2, 10 + r * 2, 2, 2, sq_col)
+    for pcx, pcy, pcol in [
+        (163, 10, "#1C1618"), (171, 10, "#1C1618"), (175, 14, "#1C1618"),
+        (165, 22, "#FFFBF2"), (169, 18, "#FFFBF2"), (173, 22, "#FFFBF2"),
+    ]:
+        room.px(pcx, pcy, pcol)
+    room.rect(170, 3, 2, 2, "#C49E5A")
+    room.px(169, 4, "#8A6D3B")
+    room.px(172, 4, "#8A6D3B")
+
+    # Floating Wall Shelf + Attachable Under-Shelf Warm Work Lamp
+    room.rect(195, 26, 92, 1, "#7D5949")
+    room.rect(195, 27, 92, 2, "#543B31")
+    room.rect(195, 29, 92, 1, "#111420")
+    room.rect(201, 29, 3, 4, "#3B2B29")
+    room.rect(278, 29, 3, 4, "#3B2B29")
+
+    room.rect(208, 29, 41, 1, "#3A4259")
+    room.rect(209, 30, 39, 1, "#252B3B")
+    room.px(208, 30, "#4F5A78")
+    room.px(248, 30, "#4F5A78")
+
+    # Shelf books
+    room.rect(198, 17, 4, 9, "#5E7B94"); room.rect(199, 19, 2, 1, "#A0BDD4")
+    room.rect(202, 15, 4, 11, "#945258"); room.rect(203, 18, 2, 1, "#CC8389")
+    room.rect(206, 18, 4, 8, "#5D8065"); room.rect(207, 20, 2, 1, "#94BA9C")
+    room.rect(210, 21, 7, 5, "#B08D57"); room.rect(210, 23, 7, 1, "#DFBF88")
+
+    # Mocha Plushie (gazing warmly right toward Latte)
+    room.sprite(220, 8, [
+        "..OOO.......OOO...", ".OWWWO.....OWWWO..", "OOWWMOOOOOOOMWWOO.",
+        "OWWMMMMMMMMMMMWWO.", "OOMMMWWMMWWMMMMOO.", ".OMMMMWWWMMMMMMO..",
+        ".OMMMMMMMMMMMMMO..", ".OMMMMMMMMMMMMMO..", ".OMMMMEEMMMMEEMO..",
+        ".OMMMMEEMMMMEEMO..", ".OMMPPMMWWWMPPMO..", "..OMMMMMWWWMMMO...",
+        "...OOOOOOOOOOO....", "..OMMMWWWWMMMO....", ".OMMMWWWWWWMMMO...",
+        ".OMMMWWWWWWMMMO...", "..OOMMMWWMMMOO....", "...OOO....OOO.....",
+    ], {"O": "#614935", "M": "#C7C0A3", "W": "#F7F4EC", "P": "#EBAAAA", "E": "#332217"})
+    room.px(227, 16, "#FFFFFF")
+    room.px(233, 16, "#FFFFFF")
+    room.px(229, 18, "#523526")
+
+    # Latte Plushie (gazing warmly left toward Mocha)
+    room.sprite(240, 8, [
+        "..ooo.......ooo...", ".owwwo.....owwwo..", "oowwlooooooBBwwoo.",
+        "owwllllllllbBBbwo.", "oollwwlwwllBBBBoo.", ".olllwwwllbbBBbo..",
+        ".olllllllllbBbo...", ".ollllllllllllo...", ".olEEllllEEllllo..",
+        ".olEEllllEEllllo..", ".olpplllllllpplo..", "..ollllllllllo....",
+        "...ooooooooooo....", "..olllwwwwlllo....", ".olllwwwwwwlllo...",
+        ".olllwwwwwwlllo...", "..oolllwwllloo....", "...ooo....ooo.....",
+    ], {
+        "o": "#754B50", "l": "#F7D9DD", "w": "#FFF9FA", "p": "#F09CA6",
+        "E": "#3B2226", "B": "#EE687B", "b": "#BF4256",
+    })
+    room.px(243, 16, "#FFFFFF")
+    room.px(249, 16, "#FFFFFF")
+    room.px(246, 18, "#6E3B42")
+    room.px(247, 18, "#6E3B42")
+    room.px(253, 12, "#FFA8B5")
+
+    # Trailing shelf succulent
+    room.sprite(267, 19, [
+        "....GG..GG....", "..GGLGGGLGG...", ".GLGGGGLGGLG..", "..GGLGGGLGG...",
+        "...PPPPPPP....", "..PDDDDDDDP...", "...PPPPPPP..GG", "....PPPPP....GL",
+        ".............GG", "..............G",
+    ], {"G": "#3A6E47", "L": "#65A86E", "P": "#B56A4E", "D": "#8A4D38"})
+
+    # Framed Van Gogh Starry Night pixel painting
+    room.rect(258, 33, 30, 21, "#4A3425")
+    room.rect(259, 34, 28, 19, "#9E7A44")
+    room.rect(260, 35, 26, 17, "#241913")
+    room.sprite(261, 36, [
+        "DDBBccBBDDBBccBBDDyyYYyD", "DBcWWccBBDcWWcBBDyYWWYYD", "DBBccBccBBBBccBBDyYWYyyD",
+        "DDtBBBBccWWcccBBDDyyYYyD", "DtttBBcWWccWWccBBDDBBccD", "DtttBBccBBccBBccBcWWccBD",
+        "DDtttBBBccBBccBBBccBccBD", "DttttDDccWWcccBByyBBBBB.", "DttttDBBccBBccByWWyBBBD.",
+        "DtttttDBBBBccBBByyBBMMMD", "DtttttDMMMMMBBBMMMMMMMDD", "DtttttDMMvvMMvMMvMMvMMDD",
+        "DttttttDvvvovvovvvovvvDD", "DttttttDvvvvvvvovvvvvvDD", "DtttttttDvvvvvvvvvvvvvDD",
+    ], {
+        "D": "#152754", "B": "#24478F", "c": "#598DC7", "W": "#E8F0FA",
+        "y": "#D9A84E", "Y": "#F7D96A", "t": "#0E171D", "M": "#1B2E4F",
+        "v": "#162038", "o": "#F2C66D", ".": "#152754",
+    })
+    room.rect(272, 31, 2, 2, "#B89352")
+
+    # Recessed Window Frame and Bay Sill
+    room.rect(292, 6, 84, 48, "#2C2636")
+    room.rect(294, 8, 80, 44, "#40374C")
+    room.rect(WX, WY, WW, WH, None)
+    room.rect(292, 50, 84, 1, "#735648")
+    room.rect(289, 51, 90, 3, "#5C4338")
+    room.rect(289, 54, 90, 2, "#362722")
+
+    # Crossed Badminton Rackets and Shuttlecock
+    room.sprite(384, 9, [
+        "..RRRR..", ".RssssR.", "RssSSssR", "RsSssSsR",
+        "RssSSssR", "RsSssSsR", ".RssssR.", "..RRRR..",
+    ], {"R": "#6AA8C7", "s": "#2A3548", "S": "#5C6E8A"})
+    room.line(391, 17, 405, 31, "#8A95AB")
+    room.line(405, 31, 410, 36, "#D96B5E")
+    room.line(404, 32, 409, 37, "#A84A40")
+
+    room.sprite(402, 9, [
+        "..GGGG..", ".GssssG.", "GssSSssG", "GsSssSsG",
+        "GssSSssG", "GsSssSsG", ".GssssG.", "..GGGG..",
+    ], {"G": "#D9A862", "s": "#2A3548", "S": "#5C6E8A"})
+    room.line(403, 17, 389, 31, "#8A95AB")
+    room.line(389, 31, 384, 36, "#4A566E")
+    room.line(390, 32, 385, 37, "#2E3647")
+
+    room.sprite(
+        395, 35,
+        ["W.W.W", ".WWW.", ".WWW.", "..R..", "..CC."],
+        {"W": "#EDEAE1", "R": "#D95D5D", "C": "#D6C5A5"},
+    )
+
+    # Desk Surface, Legs, and Grounded Under-Desk Floor Plane
+    room.rect(145, 68, COLS - 145, 2, "#785748")
+    room.rect(145, 70, COLS - 145, 4, "#543B31")
+    room.rect(145, 74, COLS - 145, 2, "#32221D")
+    room.rect(145, 76, COLS - 145, 18, "#12141E")
+    room.rect(145, 89, COLS - 145, 1, "#1E2233")
+    room.rect(145, 90, COLS - 145, 4, "#171822")
+    room.rect(145, 92, COLS - 145, 1, "#12131C")
+    room.rect(152, 76, 5, 17, "#2A1F1C")
+    room.rect(152, 93, 5, 1, "#1B1413")
+    room.rect(411, 76, 5, 17, "#2A1F1C")
+    room.rect(411, 93, 5, 1, "#1B1413")
+    room.rect(198, 68, 76, 2, "#242938")
+
+    # Brushed Gunmetal PC Tower with Dual Front Intake Fans, Tempered Glass, and CachyOS Decal
+    room.rect(159, 42, 37, 26, "#0D101A")
+    room.rect(160, 42, 35, 25, "#323A4F")
+    room.rect(161, 42, 33, 1, "#556282")
+    room.rect(160, 43, 1, 24, "#444F6B")
+    room.rect(194, 43, 1, 24, "#232938")
+    room.rect(162, 67, 5, 1, "#454F69")
+    room.rect(188, 67, 5, 1, "#454F69")
+    room.rect(162, 44, 8, 22, "#191E2B")
+    room.rect(163, 44, 6, 2, "#283042")
+    room.px(164, 44, "#25D0A6"); room.px(165, 44, "#25D0A6")
+    room.px(167, 45, "#7885A3")
+    for fy_c in (50, 59):
+        room.rect(164, fy_c - 2, 4, 5, "#233044")
+        room.rect(163, fy_c - 1, 6, 3, "#233044")
+        room.rect(164, fy_c - 1, 4, 3, "#1A2233")
+        room.px(165, fy_c, "#4B8B8C"); room.px(166, fy_c, "#4B8B8C")
+    room.rect(170, 43, 2, 24, "#3B445C")
+    room.rect(172, 44, 21, 21, "#495470")
+    room.rect(173, 45, 19, 19, "#0D121E")
+    room.rect(174, 46, 17, 13, "#141B2B")
+    room.rect(174, 47, 3, 5, "#263147"); room.px(175, 49, "#529994")
+    room.rect(179, 47, 6, 6, "#364159")
+    room.rect(180, 48, 4, 4, "#1C2436")
+    room.rect(181, 49, 2, 2, "#3FE0BA")
+    room.rect(187, 47, 1, 6, "#93B4E0")
+    room.rect(189, 47, 1, 6, "#79C08B")
+    room.rect(174, 55, 16, 3, "#364059")
+    room.rect(174, 55, 16, 1, "#526082")
+    room.rect(176, 56, 9, 1, "#7EC4CF")
+    room.rect(173, 59, 19, 5, "#22293B")
+    room.rect(173, 59, 19, 1, "#3B455E")
+    room.sprite(175, 60, ["..T..", ".TTT.", ".T.T.", "T...T"], {"T": "#25D0A6"})
+    room.rect(182, 61, 8, 1, "#4B5878")
+    room.px(174, 46, "#3C4C6B"); room.px(175, 47, "#3C4C6B")
+    room.px(189, 62, "#34415C"); room.px(190, 61, "#34415C")
+
+    # Retro Digital Pomodoro Timer on Top of PC Tower (Fast-Forwarded 20s Time-Lapse)
+    room.rect(166, 34, 23, 8, "#2A3042")
+    room.rect(167, 34, 21, 1, "#4E5978")
+    room.rect(173, 33, 9, 1, "#E05A5A")
+    room.rect(168, 35, 19, 6, "#090D15")
+    room.rect(168, 41, 3, 1, "#181C26")
+    room.rect(184, 41, 3, 1, "#181C26")
+
+    pomo_digits = {
+        "0": ["DDD", "D.D", "D.D", "D.D", "DDD"],
+        "1": ["..D", "..D", "..D", "..D", "..D"],
+        "2": ["DDD", "..D", "DDD", "D..", "DDD"],
+        "3": ["DDD", "..D", "DDD", "..D", "DDD"],
+        "4": ["D.D", "D.D", "DDD", "..D", "..D"],
+        "5": ["DDD", "D..", "DDD", "..D", "DDD"],
+        "6": ["DDD", "D..", "DDD", "D.D", "DDD"],
+        "7": ["DDD", "..D", "..D", "..D", "..D"],
+        "8": ["DDD", "D.D", "DDD", "D.D", "DDD"],
+        "9": ["DDD", "D.D", "DDD", "..D", "DDD"],
+    }
+
+    def make_pomo_frame(text_str, color, colon_on=True, done_top_led=False):
+        cv = PixelCanvas(COLS, ROWS)
+        digits = [ch for ch in text_str if ch != ":"]
+        for dx, ch in zip([169, 173, 179, 183], digits):
+            cv.sprite(dx, 36, pomo_digits[ch], {"D": color})
+        if colon_on:
+            cv.px(177, 37, color)
+            cv.px(177, 39, color)
+        if done_top_led:
+            cv.rect(173, 33, 9, 1, "#7CE0A0")
+        return cv
+
+    pomo_f1 = make_pomo_frame("25:00", "#F2C46D", colon_on=True)
+    pomo_f2 = make_pomo_frame("19:40", "#F2C46D", colon_on=False)
+    pomo_f3 = make_pomo_frame("13:25", "#F2C46D", colon_on=True)
+    pomo_f4 = make_pomo_frame("06:10", "#F2C46D", colon_on=False)
+    pomo_f5 = make_pomo_frame("00:00", "#7CE0A0", colon_on=True, done_top_led=True)
+
+    pc_led = PixelCanvas(COLS, ROWS)
+    pc_led.px(168, 44, "#E0AF68")
+    pc_led.px(181, 49, "#9CF5E1")
+
+    # Wide Main Monitor: 3-Pane Split Tmux AI-Agent Buffers
+    room.rect(202, 35, 53, 28, "#32394C")
+    room.rect(203, 35, 51, 1, "#505A75")
+    room.rect(204, 37, 49, 24, "#0B1018")
+    room.rect(225, 63, 7, 4, "#242938")
+    room.rect(218, 66, 21, 2, "#384054")
+    room.rect(228, 37, 1, 22, "#2E3B52")
+    room.rect(204, 48, 24, 1, "#2E3B52")
+    room.rect(204, 59, 49, 2, "#182230")
+    room.rect(204, 59, 10, 2, "#4B8F6A")
+    room.rect(216, 59, 8, 2, "#2B394F")
+    room.rect(245, 59, 8, 2, "#2B394F")
+    room.rect(206, 39, 3, 1, "#79C08B"); room.rect(210, 39, 10, 1, "#9FB1C9")
+    room.rect(206, 50, 3, 1, "#79C08B"); room.rect(210, 50, 8, 1, "#899BB5")
+    room.rect(230, 39, 3, 1, "#7EC4CF"); room.rect(234, 39, 12, 1, "#B8C7DB")
+    for ly, lx, lw, lc in [
+        (41, 206, 16, "#5C738F"), (43, 206, 13, "#79C08B"),
+        (52, 206, 17, "#5B6E87"), (54, 206, 12, "#6C87A6"),
+        (41, 231, 18, "#7A93B2"), (43, 231, 14, "#5C738F"),
+        (45, 231, 17, "#91A9C4"), (47, 231, 12, "#79C08B"),
+        (49, 231, 18, "#5C738F"), (51, 231, 15, "#7EC4CF"),
+    ]:
+        room.rect(lx, ly, lw, 1, lc)
+
+    ag_f1 = PixelCanvas(COLS, ROWS)
+    ag_f1.rect(206, 45, 9, 1, "#9CC7A8"); ag_f1.px(216, 45, "#EAE8E1")
+    ag_f1.rect(206, 56, 8, 1, "#7EC4CF"); ag_f1.px(215, 56, "#EAE8E1")
+    ag_f1.rect(231, 53, 10, 1, "#A8BED6"); ag_f1.px(242, 53, "#EAE8E1")
+
+    ag_f2 = PixelCanvas(COLS, ROWS)
+    ag_f2.rect(206, 45, 16, 1, "#9CC7A8"); ag_f2.px(223, 45, "#EAE8E1")
+    ag_f2.rect(206, 56, 14, 1, "#7EC4CF"); ag_f2.px(221, 56, "#EAE8E1")
+    ag_f2.rect(231, 53, 16, 1, "#A8BED6")
+    ag_f2.rect(231, 55, 8, 1, "#79C08B"); ag_f2.px(240, 55, "#EAE8E1")
+
+    ag_f3 = PixelCanvas(COLS, ROWS)
+    ag_f3.rect(206, 45, 18, 1, "#79C08B")
+    ag_f3.rect(206, 46, 7, 1, "#7EC4CF"); ag_f3.px(214, 46, "#EAE8E1")
+    ag_f3.rect(206, 56, 17, 1, "#79C08B")
+    ag_f3.rect(231, 53, 17, 1, "#7A93B2")
+    ag_f3.rect(231, 55, 15, 1, "#9CC7A8"); ag_f3.px(247, 55, "#EAE8E1")
+
+    # Mechanical Keyboard (keyboard-only dev, no mouse)
+    room.rect(213, 66, 30, 2, "#353C4F")
+    for kx in range(214, 242, 2):
+        room.px(kx, 65, "#687494")
+    room.px(214, 65, "#D97862")
+
+    # Steaming Ceramic Coffee Mug
+    desk_mug = PixelCanvas(COLS, ROWS)
+    desk_mug.sprite(259, 60, [
+        "..CCCCCC....", ".CBBBBBBC...", ".CBBBBBBCCC.", ".CBBBBBBC.CC",
+        ".CBBBBBBC.CC", ".CBBBBBBCCC.", ".CBBBBBBC...", "..CCCCCC....",
+    ], {"C": "#DED7C8", "B": "#9E785D"})
+
+    # Compact Desktop Audio DAC
+    room.rect(275, 63, 13, 5, "#262C3D")
+    room.rect(275, 63, 13, 1, "#4C5773")
+    room.rect(276, 65, 2, 1, "#F2B863")
+    room.px(279, 65, "#5A6682")
+    room.rect(283, 64, 3, 3, "#545E78")
+    room.px(284, 65, "#9BA6C4")
+
+    # Right Desk: Books, Pen Cup, 3-Tier Wooden Mini Drawer, Potted Plant
+    room.rect(342, 63, 22, 5, "#495B7A")
+    room.rect(342, 65, 22, 2, "#DBD5C7")
+    room.rect(344, 59, 18, 4, "#854B4D")
+    room.rect(344, 61, 18, 1, "#B86E70")
+    room.rect(347, 56, 13, 3, "#587561")
+    room.rect(347, 57, 13, 1, "#8CB096")
+
+    room.rect(367, 57, 8, 11, "#3A4459")
+    room.rect(367, 57, 8, 1, "#556380")
+    room.rect(369, 51, 2, 6, "#E0AF68")
+    room.rect(372, 53, 2, 4, "#7AA2F7")
+    room.rect(373, 52, 1, 5, "#D96B78")
+
+    room.rect(379, 51, 6, 2, "#EBD383")
+    room.rect(379, 52, 6, 1, "#C9AB59")
+    room.rect(388, 52, 3, 1, "#8EA5C9")
+    room.rect(376, 53, 18, 1, "#78523E")
+    room.rect(377, 53, 16, 1, "#9C7057")
+    room.rect(377, 54, 16, 14, "#4F3529")
+    room.rect(378, 54, 14, 13, "#36231B")
+    for dy in (55, 59, 63):
+        room.rect(379, dy, 12, 3, "#7A533F")
+        room.rect(379, dy, 12, 1, "#9C7057")
+        room.rect(379, dy + 2, 12, 1, "#5C3D2E")
+        room.rect(384, dy + 1, 2, 1, "#E6BE73")
+        room.rect(384, dy + 2, 2, 1, "#422B20")
+    room.rect(377, 67, 16, 1, "#3A261D")
+    room.rect(379, 67, 12, 1, "#5C3D2E")
+
+    room.sprite(395, 53, [
+        ".......GG..GG.......", ".....GGLGGGLGG......", "...GGLGGGGGLGGLG....",
+        "..GLGGGGLGGGGGLGG...", "...GGGGGLGGGGGGG....", ".GGLGGGGGGGGGGGLGG..",
+        "GLGGGGGLGGGGGLGGGLG.", "..GGGGGGGGGGGGGGG...", "....GGGGGGGGGGG.....",
+        "...PPPPPPPPPPPPP....", "....PDDDDDDDDDP.....", "....PDDDDDDDDDP.....",
+        "....PDDDDDDDDDP.....", ".....PDDDDDDDP......", "......PPPPPPP.......",
+    ], {"G": "#2A5738", "L": "#5CA667", "P": "#B56448", "D": "#854531"})
+
+    # Window Mullions, Curtains, and Recessed Cat Sill Mat
+    mullions = PixelCanvas(COLS, ROWS)
+    mullions.rect(WX + WW // 2 - 1, WY, 3, WH, "#2E2838")
+    mullions.rect(WX + WW // 2, WY, 1, WH, "#433A52")
+    mullions.rect(WX, WY + WH // 2, WW, 3, "#2E2838")
+    mullions.rect(WX, WY + WH // 2 + 1, WW, 1, "#433A52")
+    mullions.rect(WX, WY, 5, WH, "#252B3E")
+    mullions.rect(WX + 5, WY, 1, WH, "#363E59")
+    mullions.rect(WX + WW - 5, WY, 5, WH, "#252B3E")
+    mullions.rect(WX + WW - 6, WY, 1, WH, "#363E59")
+    mullions.rect(301, 49, 25, 2, "#8E5346")
+    mullions.rect(302, 49, 23, 1, "#C98975")
+
+    # Window Exterior: City Skyline, Stars, Clouds, Orbiting Sun and Crescent Moon
+    skyline = PixelCanvas(COLS, ROWS)
+    city_lights = PixelCanvas(COLS, ROWS)
+    for x in range(WX, WX + WW):
+        hy = int(43 - 3.0 * math.sin((x - WX) * 0.085))
+        for y in range(hy, WY + WH):
+            skyline.px(x, y, "#1C2336")
+    for bx, by, bw, bh in [
+        (301, 40, 8, 10), (310, 36, 9, 14), (320, 41, 7, 9),
+        (328, 37, 10, 13), (339, 34, 9, 16), (349, 39, 8, 11), (358, 36, 10, 14),
+    ]:
+        skyline.rect(bx, by, bw, bh, "#151B2B" if (bx % 2 == 0) else "#1B2236")
+        for wy_l in range(by + 2, WY + WH - 1, 3):
+            for wx_l in range(bx + 2, bx + bw - 1, 3):
+                if (wx_l * 7 + wy_l * 13) % 3 != 0:
+                    city_lights.rect(wx_l, wy_l, 1, 2, "#F5CA6E")
+
+    stars_a = PixelCanvas(COLS, ROWS)
+    stars_b = PixelCanvas(COLS, ROWS)
+    for sx, sy in [(305, 14), (317, 18), (327, 13), (343, 15), (356, 14), (364, 20), (313, 25), (349, 24)]:
+        stars_a.px(sx, sy, "#EEF2FF")
+    for sx, sy in [(311, 15), (323, 21), (338, 19), (352, 17), (361, 13), (345, 27)]:
+        stars_b.px(sx, sy, "#B8C7E8")
+
+    clouds = PixelCanvas(COLS, ROWS)
+    clouds.sprite(304, 17, [
+        "....CCCCCC.....", "..CCCCCCCCCC...", ".CCCCCCCCCCCCC.", "..SSSSSSSSSSS..",
+    ], {"C": "#F2F5FA", "S": "#C2CEDE"})
+    clouds.sprite(344, 21, ["..CCCCC..", ".CCCCCCC.", "..SSSSS.."], {"C": "#F2F5FA", "S": "#C2CEDE"})
+
+    pivot_x, pivot_y, orbit_r = 668, 110, 66
+    sun_cv = PixelCanvas(10, 10)
+    sun_cv.sprite(0, 0, [
+        "...OOOO...", ".OOYYYYOO.", ".OYYYYYYO.", "OYYYWWYYYO", "OYYWWWWYYO",
+        "OYYWWWWYYO", "OYYYWWYYYO", ".OYYYYYYO.", ".OOYYYYOO.", "...OOOO...",
+    ], {"O": "#F2B65A", "Y": "#FFE285", "W": "#FFF9DB"})
+    sun_paths = sun_cv.to_svg_paths(S, ox=-10, oy=-10)
+
+    moon_cv = PixelCanvas(10, 10)
+    moon_cv.sprite(0, 0, [
+        "....MMMM..", "..MMMMM...", ".MMMM.....", "MMMM......", "MMM.......",
+        "MMM.......", "MMMM......", ".MMMM.....", "..MMMMM...", "....MMMM..",
+    ], {"M": "#F2EFE0"})
+    moon_paths = moon_cv.to_svg_paths(S, ox=-10, oy=-10)
+
+    # Orange Tabby Cat Continuous Window-Nook Routine
+    cat_pal = {
+        "k": "#3D1E0D", "O": "#E88B3E", "o": "#F7AC5E", "S": "#C26022",
+        "C": "#FCE3C5", "p": "#E89296", "E": "#1E1612",
+        "R": "#D95763", "r": "#A63744", "L": "#F28B94",
+        "Z": "#D8E4FA", "z": "#95AACF",
+    }
+
+    cat_stretch = PixelCanvas(COLS, ROWS)
+    cat_stretch.sprite(303, 39, [
+        "..kk................", ".kOk................", ".kSk..kkk...........",
+        "..kOkkOSOk..k..k....", "...kOOOOOOkOkkOk....", "...kOOSOOOOOpOOk....",
+        "...kOk.kOOOOEEOk....", "...kOk..kOOCpCCk....", "...kCk...kCCCCk.....",
+        "...kCk....kkkk......",
+    ], cat_pal)
+
+    cat_hop_down = PixelCanvas(COLS, ROWS)
+    cat_hop_down.sprite(304, 51, [
+        "..kk.............", ".kOk.............", ".kSk..kkkk.......",
+        "..kOkkOSOk.k..k..", "...kOOOOOOkOkkOk.", "...kOOSOOOOOpOOk.",
+        "...kOkkOOOOOEOOk.", "...kCk..kOOCpCCk.", "....k....kCCCCk..",
+        "..........kkkk...",
+    ], cat_pal)
+
+    yarn_idle = PixelCanvas(COLS, ROWS)
+    yarn_idle.sprite(328, 63, [".kRRk.", "kRLRRk", "kRrrRk", "kRRrRk", ".kkkk."], cat_pal)
+    yarn_idle.px(326, 67, "#D95763"); yarn_idle.px(327, 67, "#A63744")
+
+    cat_play_a = PixelCanvas(COLS, ROWS)
+    cat_play_a.sprite(294, 57, [
+        ".kk.......................", "kOk..........k..k.........", "kSk.........kOkkOk........",
+        ".kOk..kkkk..kOpOOk........", "..kOkkOOSOk.kOOOOOk.......", "...kOOOOOOOkOEOOEOk.......",
+        "...kOOSOOOOOOOCpCOk.......", "...kOOOOOOOOOOOOCCk..kRRk.", "...kOk.kOOOOkk.kCCk.kRLRRk",
+        "...kCk..kOk.....kk..kRrrRk", "...kCk..kCk.........kRRrRk",
+    ], cat_pal)
+
+    cat_play_b = PixelCanvas(COLS, ROWS)
+    cat_play_b.sprite(295, 57, [
+        "..kk...........................", "..kOk........k..k..............",
+        ".kSk........kOkkOk.............", ".kOk..kkkk..kOpOOk.............",
+        "..kOkkOOSOk.kOOOOOk............", "...kOOOOOOOkOEOOEOk............",
+        "...kOOSOOOOOOOCpCOk............", "...kOOOOOOOOOOOOOOk.......kRRk.",
+        "...kOk.kOOOOkkkkCCk..r...kRLRRk", "...kCk..kOk.....kCCk....kRrrRk.",
+        "...kCk..kCk......kk......kRRrRk",
+    ], cat_pal)
+
+    cat_hop_up = PixelCanvas(COLS, ROWS)
+    cat_hop_up.sprite(304, 47, [
+        "........k..k.......", ".......kOkkOk......", "......kOpOOOk......",
+        ".....kOOEOOOk......", "....kOOCpCCOk......", "...kOOOOOOkCk......",
+        "..kOOSOOOOk........", ".kOOOOOOk..........", ".kOk.kOOk..........",
+        "kSk...kCk..........", "kOk................",
+    ], cat_pal)
+
+    cat_win_a = PixelCanvas(COLS, ROWS)
+    cat_win_a.sprite(306, 37, [
+        "..k..k..k..k....", "..kOkOkkOkOk....", "..kOOOOOOOOk....", "..kOOSOOOSOk....",
+        "...kOOOOOOk.....", "..kOOSOOOSOk....", ".kOOOOOOOOOOk...", ".kOOSOOOOOSOk.kk",
+        ".kOOOOOOOOOOkkOk", ".kOOSOOOOOSOkSk.", ".kOOOOOOOOOOkOk.", "..kOOOOOOOOkkOk.",
+        "..kkkkkkkkkkkk..",
+    ], cat_pal)
+
+    cat_win_b = PixelCanvas(COLS, ROWS)
+    cat_win_b.sprite(306, 37, [
+        "..k..k..k..k.....", "..kOkOkkOkOk.....", "..kOOOOOOOOk.....", "..kOOSOOOSOk.....",
+        "...kOOOOOOk......", "..kOOSOOOSOk.....", ".kOOOOOOOOOOk....", ".kOOSOOOOOSOk..kk",
+        ".kOOOOOOOOOOk.kOk", ".kOOSOOOOOSOk.kSk", ".kOOOOOOOOOOkkOk.", "..kOOOOOOOOkkOk..",
+        "..kkkkkkkkkkkk...",
+    ], cat_pal)
+
+    cat_sleep_1 = PixelCanvas(COLS, ROWS)
+    cat_sleep_1.sprite(304, 42, [
+        "....k..k...........", "...kOkkOk..kkkk....", "..kOpOOOkOkOOSOk...",
+        ".kOOOOOOOSOOOOOOk..", ".kOkkOkkOOOOOSOOOk.", ".kOOCpCOOOOOOOOOOk.",
+        "..kCCCCkOOOOOOkkOk.", "...kkkkkkkkkkkkkk..",
+    ], cat_pal)
+
+    cat_sleep_2 = PixelCanvas(COLS, ROWS)
+    cat_sleep_2.sprite(304, 41, [
+        "...........kkkk....", "....k..k..kOOSOk...", "...kOkkOkkOOOOOOk..",
+        "..kOpOOOkOSOOOOOOk.", ".kOOOOOOOSOOOOOOOk.", ".kOkkOkkOOOOOSOOOk.",
+        ".kOOCpCOOOOOOOOOOk.", "..kCCCCkOOOOOOkkOk.", "...kkkkkkkkkkkkkk..",
+    ], cat_pal)
+
+    zzz_1 = PixelCanvas(COLS, ROWS)
+    zzz_1.sprite(319, 37, ["zzz", "..z", ".z.", "zzz"], cat_pal)
+    zzz_2 = PixelCanvas(COLS, ROWS)
+    zzz_2.sprite(319, 37, ["zzz", "..z", ".z.", "zzz"], cat_pal)
+    zzz_2.sprite(323, 32, ["ZZZ", "..Z", ".Z.", "ZZZ"], cat_pal)
+    zzz_3 = PixelCanvas(COLS, ROWS)
+    zzz_3.sprite(323, 32, ["ZZZ", "..Z", ".Z.", "ZZZ"], cat_pal)
+    zzz_3.sprite(327, 27, ["ZZZ", "..Z", ".Z.", "ZZZ"], cat_pal)
+
+    # True-Scale Grounded Back-View Dev, Modern Rear Ergonomic Chair, and 2-Beat Realistic Coffee Sip
+    dev_pal = {
+        "k": "#0D1018", "H": "#36272B", "h": "#523B3F", "r": "#6E5252", "d": "#21171C",
+        "S": "#E6B99C", "s": "#C28D70", "Q": "#EAE3D7", "W": "#D4CBBF", "u": "#AEA599",
+        "v": "#857D73", "e": "#5D5750", "G": "#46736A", "D": "#2D4F48", "b": "#4A5673",
+        "c": "#313A50", "C": "#1D2333", "M": "#151926", "K": "#10141F", "J": "#454D63",
+        "j": "#2F3547", "t": "#1E2230", "Z": "#9E9488", "z": "#696159", "P": "#E0D9CA",
+        "B": "#9E785D", "w": "#C7C3B8",
+    }
+
+    dev_back_code1 = [
+        "..............kHHHHHHk..............",
+        "............kHhhHHHHHHHk............",
+        "...........krhhHHHHHHHHHk...........",
+        "..........krHHHHHHHHHHHHrk..........",
+        "..........krHHHHHHHHHHHHrk..........",
+        "..........kHHHHHHHHHHHHHHk..........",
+        "..........kSHHHHHHHHHHHHSk..........",
+        "..........ksHHHHHHHHHHHHsk..........",
+        "...........kHHHHHHHHHHHHk...........",
+        "...........kdHHHHHHHHHHdk...........",
+        "............kdddHHHHdddk............",
+        "...........kkvvvvvvvvvvkk...........",
+        ".........kkQWvvveeeevvvWQkk.........",
+        ".......kkQQWWuvvveeeevvuWWQQkk......",
+        "......kQQWWWWuuvvvvvvvuuWWWWQk......",
+        ".....kQQWWWWuWWWWWWWWWWuWWWWuQk.....",
+        "....kQQWWWWWuvvQQQQQQvvuWWWWWuk.....",
+        "....kQWWWWuWWuuGGGGGGuuWWuWWWWuk....",
+        "...kQWWWWuWWuuWbbbbbbWuuWWuWWWWuk...",
+        "...kQWWWWuWWubCCCCCCCCbuWWuWWWWuk...",
+        "..kQWWWWuWWubCCMMMMMMCCbuWWuWWWWuk..",
+        "..kQWWWWuWWbcCMcMMMMcMCcbWWuWWWWuk..",
+        "..kQWWWWuWbcCMMcCMMCcMMCcbWuWWWWuk..",
+        "..kQWWWuuWbcCMMMbccbMMMCcbWuuWWWuk..",
+        "..kQWWWuuubcCMMMbccbMMMCcbuuuWWWuk..",
+        "..kWWuuuuvbcCMMMbccbMMMCcbvuuuuWWk..",
+        "...kGGDDDkbcCMMMbccbMMMCcbkDDDGGk...",
+        "...kDDkk..bcCMMMbccbMMMCcb..kkDDk...",
+        "....kk.kbbbcCMMMbccbMMMCcbbbkk.kk...",
+        "......kCCCbcCMMMbccbMMMCcbCCCk......",
+        "......kCCkbcCbbbbbbbbbbCcbkCCk......",
+        ".......kCkbcCccccccccccCcbkCk.......",
+        ".......kCkbcCMMMbccbMMMCcbkCk.......",
+        ".......kCkbcCMMMbccbMMMCcbkCk.......",
+        ".......kCkbcCMMMbccbMMMCcbkCk.......",
+        ".......kCkbcCMMMbccbMMMCcbkCk.......",
+        ".......kCkbCCMMMbccbMMMCCbkCk.......",
+        ".......kCk.bCCCCCCCCCCCCb.kCk.......",
+        ".......kCkJbCCCCCCCCCCCCbJkCk.......",
+        ".......kCJjbbbbbbbbbbbbbbjJCk.......",
+        ".......kCCJCCCCCCCCCCCCCCJCCk.......",
+        "........kCCCCCCCCCCCCCCCCCCk........",
+        ".........kKKKKKKKKKKKKKKKKk.........",
+        ".........kJjtKKKKKKKKKKtjJk.........",
+        ".........kJJjKKKbbbbKKKjJJk.........",
+        ".........kJJjtKKbccbKKtjJJk.........",
+        ".........kJJj..kcbCKk..jJJk.........",
+        ".........kJJj..kcbCKk..jJJk.........",
+        ".........kJjt..kcbCKk..tjJk.........",
+        ".........kjjt..kcbCKk..tjjk.........",
+        ".........kZzk..kcbCKk..kzZk.........",
+        "........kZZzk.kKcbCKKk.kzZZk........",
+        "........kzzzkCcbCCbcCk.kzzzk........",
+        "........kkCCKcbCCbcKCCkk.kk.........",
+        "........kkCCKKk.kKKk.kKKCCkk........",
+        ".......kKKKk.....kk.....kKKKk.......",
     ]
-    for p in candidates:
-        if os.path.exists(p):
-            with open(p, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-                if isinstance(data, dict):
-                    return data
-                elif isinstance(data, list):
-                    return {
-                        'operating_systems': [{'name': n, 'icon': ic} for ic, n in data[0:5]],
-                        'editors': [{'name': n, 'icon': ic} for ic, n in data[5:11]],
-                        'desktop_environments': [{'name': n, 'icon': ic} for ic, n in data[11:16]],
-                        'languages_tools': [{'name': n, 'icon': ic} for ic, n in data[16:27]]
-                    }
-    return {'operating_systems': [], 'editors': [], 'desktop_environments': [], 'languages_tools': []}
 
-def generate_native_profile_svg(stats, skills, gh_stats=None):
-    """Generates pure native SVG markup with exact coordinate tracking."""
-    if gh_stats is None:
-        gh_stats = fetch_github_stats()
+    dev_lower_static = dev_back_code1[28:]
+    dev_upper_code1 = dev_back_code1[:28]
 
-    # GitHub fastfetch specs
-    pr_pct = gh_stats.get('pr_pct', 82.0)
-    pr_str = gh_stats.get('pr_str', '82% (Merged)')
-    pr_bar_w = round(190 * (pr_pct / 100.0), 1)
+    dev_upper_code2 = list(dev_upper_code1)
+    dev_upper_code2[23] = ".kQWWWWuuWbcCMMMbccbMMMCcbWuuWWWuk.."
+    dev_upper_code2[24] = ".kQWWWWuuvbcCMMMbccbMMMCcbvuuWWWWuk."
+    dev_upper_code2[25] = "..kWWuuuuvbcCMMMbccbMMMCcbvuuuWWuk.."
+    dev_upper_code2[26] = "...kGDDDk.bcCMMMbccbMMMCcbkDDGGDk..."
+    dev_upper_code2[27] = "....kDkk..bcCMMMbccbMMMCcb..kkDDk..."
 
-    issue_pct = gh_stats.get('issue_pct', 65.0)
-    issue_str = gh_stats.get('issue_str', '65% (Closed)')
-    issue_bar_w = round(190 * (issue_pct / 100.0), 1)
+    dev_sip_lift = list(dev_upper_code1)
+    dev_sip_lift[0]  = "...............kHHHHHHk............."
+    dev_sip_lift[1]  = ".............kHHHHHHhhHk............"
+    dev_sip_lift[2]  = "............kHHHHHHHHhhHk..........."
+    dev_sip_lift[3]  = "...........kHHHHHHHHHHHHrk.........."
+    dev_sip_lift[4]  = "...........kHHHHHHHHHHHHSk.........."
+    dev_sip_lift[5]  = "...........kHHHHHHHHHHHHSSk..w......"
+    dev_sip_lift[6]  = "...........kHHHHHHHHHHHHSk..w.w....."
+    dev_sip_lift[7]  = "...........kHHHHHHHHHHHSk..kPPPPk..."
+    dev_sip_lift[8]  = "............kHHHHHHHHHHsk.kPBBBBPk.."
+    dev_sip_lift[9]  = "............kddHHHHHHHssk.kPBBBBPkk."
+    dev_sip_lift[10] = ".............kdddHHHHddk..kSPBBPPPk."
+    dev_sip_lift[11] = "...........kkvvvvvvvvvvkk.ksSPPPPk.."
+    dev_sip_lift[12] = ".........kkQWvvveeeevvvWQk.kGDkkk..."
+    dev_sip_lift[13] = ".......kkQQWWuvvveeeevvuWWQkWWuk...."
+    dev_sip_lift[14] = "......kQQWWWWuuvvvvvvvuuWWWWWWuk...."
+    dev_sip_lift[15] = ".....kQQWWWWuWWWWWWWWWWuWWWWWWuk...."
+    dev_sip_lift[16] = "....kQQWWWWWuvvQQQQQQvvuWWWWWuk....."
+    dev_sip_lift[17] = "....kQWWWWuWWuuGGGGGGuuWWuWWWuk....."
+    dev_sip_lift[18] = "...kQWWWWuWWuuWbbbbbbWuuWWuWuk......"
+    dev_sip_lift[19] = "...kQWWWWuWWubCCCCCCCCbuWWuuk......."
+    dev_sip_lift[20] = "..kQWWWWuWWubCCMMMMMMCCbuWk........."
+    dev_sip_lift[21] = "..kQWWWWuWWbcCMcMMMMcMCcbk.........."
+    dev_sip_lift[22] = "..kQWWWWuWbcCMMcCMMCcMMCcb.........."
+    dev_sip_lift[23] = "..kQWWWuuWbcCMMMbccbMMMCcb.........."
+    dev_sip_lift[24] = "..kQWWWuuubcCMMMbccbMMMCcb.........."
+    dev_sip_lift[25] = "..kWWuuuuvbcCMMMbccbMMMCcb.........."
+    dev_sip_lift[26] = "...kGGDDDkbcCMMMbccbMMMCcb.........."
+    dev_sip_lift[27] = "...kDDkk..bcCMMMbccbMMMCcb.........."
 
-    streak_pct = gh_stats.get('streak_pct', 88.0)
-    streak_str = gh_stats.get('streak_str', '88% (Goal: 365)')
-    streak_bar_w = round(190 * (streak_pct / 100.0), 1)
+    dev_sip_drink = list(dev_upper_code1)
+    dev_sip_drink[0]  = ".............kHHHHHHk..............."
+    dev_sip_drink[1]  = "...........kHhhHHHHHHHk.....w......."
+    dev_sip_drink[2]  = "..........krhhHHHHHHHHHk...w..w....."
+    dev_sip_drink[3]  = "..........krHHHHHHHHHHHHk...kPPPk..."
+    dev_sip_drink[4]  = "..........kHHHHHHHHHHHHSk..kPBBPPk.."
+    dev_sip_drink[5]  = "..........kHHHHHHHHHHHHSSkPPBBBBPk.."
+    dev_sip_drink[6]  = "..........kHHHHHHHHHHHHSSPBBBBPPPk.."
+    dev_sip_drink[7]  = "...........kHHHHHHHHHHHssPPBBPPkPk.."
+    dev_sip_drink[8]  = "...........kddHHHHHHHHssk.kSSPPkk..."
+    dev_sip_drink[9]  = "............kdddHHHHHddk...ksSPPk..."
+    dev_sip_drink[10] = "...........kkvvvvvvvvvvkk...kGGDDk.."
+    dev_sip_drink[11] = ".........kkQWvvveeeevvvWQk..kWQQWuk."
+    dev_sip_drink[12] = ".......kkQQWWuvvveeeevvuWWQkQWWWWuk."
+    dev_sip_drink[13] = "......kQQWWWWuuvvvvvvvuuWWWWWWWWWuk."
+    dev_sip_drink[14] = ".....kQQWWWWuWWWWWWWWWWuWWWWWWWWuk.."
+    dev_sip_drink[15] = "....kQQWWWWWuvvQQQQQQvvuWWWWWWWuk..."
+    dev_sip_drink[16] = "....kQWWWWuWWuuGGGGGGuuWWuWWWWuk...."
+    dev_sip_drink[17] = "...kQWWWWuWWuuWbbbbbbWuuWWuWWuk....."
+    dev_sip_drink[18] = "...kQWWWWuWWubCCCCCCCCbuWWuuk......."
+    dev_sip_drink[19] = "..kQWWWWuWWubCCMMMMMMCCbuWuk........"
+    dev_sip_drink[20] = "..kQWWWWuWWubCCMMMMMMCCbuWk........."
+    dev_sip_drink[21] = "..kQWWWWuWWbcCMcMMMMcMCcbk.........."
+    dev_sip_drink[22] = "..kQWWWWuWbcCMMcCMMCcMMCcb.........."
+    dev_sip_drink[23] = "..kQWWWuuWbcCMMMbccbMMMCcb.........."
+    dev_sip_drink[24] = "..kQWWWuuubcCMMMbccbMMMCcb.........."
+    dev_sip_drink[25] = "..kWWuuuuvbcCMMMbccbMMMCcb.........."
+    dev_sip_drink[26] = "...kGGDDDkbcCMMMbccbMMMCcb.........."
+    dev_sip_drink[27] = "...kDDkk..bcCMMMbccbMMMCcb.........."
 
-    # Data extraction
-    langs_raw = stats.get('languages', [])
-    editors_raw = [e.get('name') if isinstance(e, dict) else str(e) for e in stats.get('editors', [])]
-    projects_raw = [p.get('name') if isinstance(p, dict) else str(p) for p in stats.get('projects', [])]
-    os_raw = [o.get('name') if isinstance(o, dict) else str(o) for o in stats.get('operating_systems', [])]
+    dev_back_glance = list(dev_upper_code1)
+    dev_back_glance[0]  = "...............kHHHHHHk............."
+    dev_back_glance[1]  = ".............kHHHHHHhhHk............"
+    dev_back_glance[2]  = "............kHHHHHHHHhhHk..........."
+    dev_back_glance[3]  = "...........kHHHHHHHHHHHHrk.........."
+    dev_back_glance[4]  = "...........kHHHHHHHHHHHHrk.........."
+    dev_back_glance[5]  = "...........kHHHHHHHHHHHHHSk........."
+    dev_back_glance[6]  = "...........kHHHHHHHHHHHHHSSk........"
+    dev_back_glance[7]  = "...........kHHHHHHHHHHHHHSk........."
+    dev_back_glance[8]  = "............kHHHHHHHHHHHsk.........."
+    dev_back_glance[9]  = "............kddHHHHHHHHssk.........."
+    dev_back_glance[10] = ".............kdddHHHHdddk..........."
 
-    time_str = stats.get('human_readable_total_including_other_language', '0 secs')
-    avg_str = stats.get('human_readable_daily_average_including_other_language', '0 secs')
+    cv_dev_lower    = PixelCanvas(COLS, ROWS); cv_dev_lower.sprite(210, 66, dev_lower_static, dev_pal)
+    cv_dev_code1    = PixelCanvas(COLS, ROWS); cv_dev_code1.sprite(210, 38, dev_upper_code1, dev_pal)
+    cv_dev_code2    = PixelCanvas(COLS, ROWS); cv_dev_code2.sprite(210, 38, dev_upper_code2, dev_pal)
+    cv_dev_sip_lift = PixelCanvas(COLS, ROWS); cv_dev_sip_lift.sprite(210, 38, dev_sip_lift, dev_pal)
+    cv_dev_sip_drk  = PixelCanvas(COLS, ROWS); cv_dev_sip_drk.sprite(210, 38, dev_sip_drink, dev_pal)
+    cv_dev_glance   = PixelCanvas(COLS, ROWS); cv_dev_glance.sprite(210, 38, dev_back_glance, dev_pal)
 
-    # ---------------- Layout Calculation Engine ----------------
-    y_cursor = 30 # Base height below window title bar
+    st1 = PixelCanvas(COLS, ROWS)
+    st1.px(262, 58, "#C7C3B8"); st1.px(263, 56, "#9A968C"); st1.px(265, 57, "#A6A298")
+    st2 = PixelCanvas(COLS, ROWS)
+    st2.px(263, 58, "#C7C3B8"); st2.px(262, 55, "#9A968C"); st2.px(264, 56, "#A6A298"); st2.px(266, 54, "#75726B")
+    st3 = PixelCanvas(COLS, ROWS)
+    st3.px(262, 57, "#C7C3B8"); st3.px(264, 54, "#9A968C"); st3.px(265, 56, "#A6A298")
 
-    # Section 1: Fastfetch
-    y_fastfetch_prompt = y_cursor + 24 # 54
-    y_fastfetch_block = y_fastfetch_prompt + 20 # 74
-    y_cursor = y_fastfetch_block + 130 # 204
-    mocha_mascot_svg = load_mocha_mascot(x=20, y=y_fastfetch_block)
+    heart_cv = PixelCanvas(COLS, ROWS)
+    heart_cv.sprite(236, 2, [
+        ".HH.HH.", "HhhHHhH", "HHHHHHH", ".HHHHH.", "..HHH..", "...H...",
+    ], {"H": "#EB6E7D", "h": "#FFA8B5"})
 
-    # Section 2: Bio
-    y_bio_prompt = y_cursor + 24 # 228
-    y_bio_block = y_bio_prompt + 24 # 252
-    y_bio_1 = y_bio_block
-    y_bio_2 = y_bio_block + 20
-    y_bio_3 = y_bio_block + 40
-    y_cursor = y_bio_3 + 28 # 320
+    anim_css = """
+    /* Clean Frame-0 / Static-Renderer Base States (prevents stacked sprites before/without CSS animation) */
+    .sky-noon, .sky-sunset, .sky-night, .beam-noon, .beam-sunset,
+    .stars-a, .stars-b, .city-lights, .night-room,
+    .pm-2, .pm-3, .pm-4, .pm-5, .ag-2, .ag-3,
+    .cat-hdn, .cat-pl-a, .cat-pl-b, .cat-hup, .cat-win-a, .cat-win-b,
+    .cat-slp-1, .cat-slp-2, .cat-zzz-wrap, .zz-2, .zz-3,
+    .dev-f2, .dev-lift, .dev-drink, .dev-gl, .st-2, .st-3 { opacity: 0; }
 
-    # Section 3: WakaTime
-    y_waka_prompt = y_cursor
-    y_waka_block = y_waka_prompt + 26
-    y_waka_curr = y_waka_block
+    /* 20s Continuous Rotating-Clock Celestial Orbit */
+    #celestial-wheel {
+      transform-origin: 0px 0px;
+      animation: clock-orbit 20s linear infinite;
+    }
+    @keyframes clock-orbit {
+      0%   { transform: rotate(-76deg); }
+      25%  { transform: rotate(-4deg); }
+      50%  { transform: rotate(62deg); }
+      75%  { transform: rotate(196deg); }
+      100% { transform: rotate(284deg); }
+    }
+    #moon-upright {
+      transform-origin: 0px 0px;
+      animation: moon-counter 20s linear infinite;
+    }
+    @keyframes moon-counter {
+      0%   { transform: rotate(76deg); }
+      25%  { transform: rotate(4deg); }
+      50%  { transform: rotate(-62deg); }
+      75%  { transform: rotate(-196deg); }
+      100% { transform: rotate(-284deg); }
+    }
 
-    # Languages list
-    langs_svg_lines = []
-    y_waka_curr += 20 # after "LANGUAGES" header
-    for idx, l in enumerate(langs_raw, 1):
-        name = html.escape(l.get('name', 'Unknown'))
-        pct = round(l.get('percent', 0), 1)
-        color = l.get('color') or THEME['waka_lang_name']
-        bar_w = round(370 * (pct / 100.0), 1)
-        cls_idx = min(idx, 9)
-        langs_svg_lines.append(f"""
-      <g class="waka-bar-row waka-bar-row-{cls_idx}">
-        <text x="20" y="{y_waka_curr}" class="waka-lang-name">{name}</text>
-        <rect x="135" y="{y_waka_curr - 9}" width="370" height="8" rx="4" class="bar-bg" />
-        <rect x="135" y="{y_waka_curr - 9}" width="{bar_w}" height="8" rx="4" fill="{color}" class="bar-fill" />
-        <text x="580" y="{y_waka_curr}" text-anchor="end" class="waka-lang-val">{pct}%</text>
-      </g>""")
-        y_waka_curr += 22
+    /* Synced 20s Sky Palettes and Sun-Position-Accurate Window Light Beams */
+    .sky-morning, .beam-morning { animation: sk-morn 20s linear infinite; }
+    .sky-noon,    .beam-noon    { animation: sk-noon 20s linear infinite; }
+    .sky-sunset,  .beam-sunset  { animation: sk-suns 20s linear infinite; }
+    .sky-night                  { animation: sk-nigh 20s linear infinite; }
+    @keyframes sk-morn { 0%, 10% { opacity: 1; } 22%, 88% { opacity: 0; } 96%, 100% { opacity: 1; } }
+    @keyframes sk-noon { 0%, 12% { opacity: 0; } 22%, 38% { opacity: 1; } 48%, 100% { opacity: 0; } }
+    @keyframes sk-suns { 0%, 38% { opacity: 0; } 48%, 58% { opacity: 1; } 68%, 100% { opacity: 0; } }
+    @keyframes sk-nigh { 0%, 56% { opacity: 0; } 66%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
 
-    y_waka_curr += 15
-    y_waka_lists_top = y_waka_curr
+    .win-clouds { animation: drift-c 18s linear infinite, cf-day 20s linear infinite; }
+    @keyframes drift-c { 0% { transform: translateX(-44px); } 100% { transform: translateX(88px); } }
+    @keyframes cf-day  { 0%, 52% { opacity: 0.78; } 64%, 88% { opacity: 0.22; } 100% { opacity: 0.78; } }
 
-    # Tracking sets for dynamic CSS and clip definitions
-    clip_defs = []
-    unique_widths = set()
+    .stars-a { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) infinite; }
+    .stars-b { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) 1.2s infinite; }
+    @keyframes twk { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(0.45); } }
+    .city-lights { animation: city-on 20s linear infinite; }
+    @keyframes city-on { 0%, 46% { opacity: 0; } 56%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
 
-    # Left column: Active Editors, Operating Systems, Performance (x=20)
-    y_left = y_waka_lists_top
-    editors_svg = []
-    y_left += 20
-    for idx, ed in enumerate(editors_raw, 1):
-        cls_idx = min(idx, 12)
-        ed_esc = html.escape(ed)
-        clip_id = f"clip-ed-{idx}"
-        w = max(int(round(len(ed) * 7.2)) + 2, 12)
-        unique_widths.add(w)
-        clip_defs.append(f'<clipPath id="{clip_id}"><rect class="clip-stencil clip-stat-anim clip-del-{cls_idx}" x="36" y="{y_left - 12}" width="{w + 4}" height="18" /></clipPath>')
-        editors_svg.append(f'''<g class="stat-row">
-        <text x="20" y="{y_left}"><tspan fill="{THEME["stat_bullet"]}">●</tspan></text>
-        <g clip-path="url(#{clip_id})">
-          <text x="36" y="{y_left}" class="stat-item">{ed_esc}</text>
+    .night-room { animation: nr-glow 20s linear infinite; }
+    @keyframes nr-glow { 0%, 48% { opacity: 0; } 58% { opacity: 0.45; } 68%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
+
+    /* Fast-Forwarded 20s Time-Lapse Pomodoro (25:00 -> 19:40 -> 13:25 -> 06:10 -> 00:00 -> 25:00) */
+    .pm-1 { animation: pmf1 20s steps(1) infinite; }
+    .pm-2 { animation: pmf2 20s steps(1) infinite; }
+    .pm-3 { animation: pmf3 20s steps(1) infinite; }
+    .pm-4 { animation: pmf4 20s steps(1) infinite; }
+    .pm-5 { animation: pmf5 20s steps(1) infinite; }
+    @keyframes pmf1 { 0%, 17%, 85%, 99% { opacity: 1; } 18%, 84%, 100% { opacity: 0; } }
+    @keyframes pmf2 { 0%, 17%, 36%, 100% { opacity: 0; } 18%, 35% { opacity: 1; } }
+    @keyframes pmf3 { 0%, 35%, 54%, 100% { opacity: 0; } 36%, 53% { opacity: 1; } }
+    @keyframes pmf4 { 0%, 53%, 71%, 100% { opacity: 0; } 54%, 70% { opacity: 1; } }
+    @keyframes pmf5 { 0%, 70%, 85%, 100% { opacity: 0; } 71%, 84% { opacity: 1; } }
+
+    .pc-led { animation: pled 1.4s steps(1) infinite; }
+    @keyframes pled { 0%, 45% { opacity: 1; } 46%, 100% { opacity: 0.2; } }
+
+    /* 3-Pane Tmux AI Agents Streaming */
+    .ag-1 { animation: agf1 1.8s steps(1) infinite; }
+    .ag-2 { animation: agf2 1.8s steps(1) infinite; }
+    .ag-3 { animation: agf3 1.8s steps(1) infinite; }
+    @keyframes agf1 { 0%, 32% { opacity: 1; } 33%, 100% { opacity: 0; } }
+    @keyframes agf2 { 0%, 32% { opacity: 0; } 33%, 65% { opacity: 1; } 66%, 100% { opacity: 0; } }
+    @keyframes agf3 { 0%, 65% { opacity: 0; } 66%, 99% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* Orange Cat 20s Continuous Window-Nook Routine */
+    .cat-str    { animation: c-str 20s steps(1) infinite; }
+    .cat-hdn    { animation: c-hdn 20s steps(1) infinite; }
+    .cat-pl-a   { animation: c-pla 20s steps(1) infinite; }
+    .cat-pl-b   { animation: c-plb 20s steps(1) infinite; }
+    .cat-hup    { animation: c-hup 20s steps(1) infinite; }
+    .yarn-idle  { animation: y-idl 20s steps(1) infinite; }
+    .cat-win-a  { animation: c-wna 20s steps(1) infinite; }
+    .cat-win-b  { animation: c-wnb 20s steps(1) infinite; }
+    .cat-slp-1  { animation: c-sl1 20s steps(1) infinite; }
+    .cat-slp-2  { animation: c-sl2 20s steps(1) infinite; }
+    .cat-zzz-wrap { animation: c-zzz 20s steps(1) infinite; }
+
+    @keyframes c-str { 0%, 15%, 96%, 99% { opacity: 1; } 16%, 95%, 100% { opacity: 0; } }
+    @keyframes c-hdn { 0%, 15%, 20%, 100% { opacity: 0; } 16%, 19% { opacity: 1; } }
+    @keyframes c-pla {
+      0%, 19%, 25%, 31%, 37%, 43%, 48%, 100% { opacity: 0; }
+      20%, 24%, 31%, 34%, 38%, 42% { opacity: 1; }
+    }
+    @keyframes c-plb {
+      0%, 24%, 31%, 34%, 38%, 42%, 48%, 100% { opacity: 0; }
+      25%, 30%, 35%, 37%, 43%, 47% { opacity: 1; }
+    }
+    @keyframes c-hup { 0%, 47%, 52%, 100% { opacity: 0; } 48%, 51% { opacity: 1; } }
+    @keyframes y-idl { 0%, 19%, 48%, 99% { opacity: 1; } 20%, 47%, 100% { opacity: 0; } }
+    @keyframes c-wna { 0%, 51%, 58%, 64%, 100% { opacity: 0; } 52%, 57% { opacity: 1; } }
+    @keyframes c-wnb { 0%, 57%, 64%, 100% { opacity: 0; } 58%, 63% { opacity: 1; } }
+    @keyframes c-sl1 {
+      0%, 63%, 72%, 80%, 88%, 96%, 100% { opacity: 0; }
+      64%, 71%, 80%, 87% { opacity: 1; }
+    }
+    @keyframes c-sl2 {
+      0%, 71%, 80%, 87%, 96%, 100% { opacity: 0; }
+      72%, 79%, 88%, 95% { opacity: 1; }
+    }
+    @keyframes c-zzz { 0%, 63%, 96%, 100% { opacity: 0; } 64%, 95% { opacity: 1; } }
+
+    .zz-1 { animation: z1 2.1s steps(1) infinite; }
+    .zz-2 { animation: z2 2.1s steps(1) infinite; }
+    .zz-3 { animation: z3 2.1s steps(1) infinite; }
+    @keyframes z1 { 0%, 32% { opacity: 0.9; } 33%, 100% { opacity: 0; } }
+    @keyframes z2 { 0%, 32% { opacity: 0; } 33%, 65% { opacity: 0.9; } 66%, 100% { opacity: 0; } }
+    @keyframes z3 { 0%, 65% { opacity: 0; } 66%, 99% { opacity: 0.9; } 100% { opacity: 0; } }
+
+    /* 12s Back-View Dev Routine: Typing -> Lift Mug -> Tilt Back and Drink -> Lower Mug -> Window Glance */
+    .dev-f1    { animation: df1 12s steps(1) infinite; }
+    .dev-f2    { animation: df2 12s steps(1) infinite; }
+    .dev-lift  { animation: dfl 12s steps(1) infinite; }
+    .dev-drink { animation: dfd 12s steps(1) infinite; }
+    .dev-gl    { animation: dfg 12s steps(1) infinite; }
+    .desk-mug-wrap { animation: mug-desk 12s steps(1) infinite; }
+    @keyframes df1 {
+      0%, 6%, 14%, 20%, 28%, 34%, 42%, 48%, 92%, 99% { opacity: 1; }
+      7%, 13%, 21%, 27%, 35%, 41%, 49%, 91%, 100%    { opacity: 0; }
+    }
+    @keyframes df2 {
+      0%, 6%, 14%, 20%, 28%, 34%, 42%, 52%, 100% { opacity: 0; }
+      7%, 13%, 21%, 27%, 35%, 41%, 49%, 51%      { opacity: 1; }
+    }
+    @keyframes dfl {
+      0%, 51%, 57%, 70%, 75%, 100% { opacity: 0; }
+      52%, 56%, 71%, 74%           { opacity: 1; }
+    }
+    @keyframes dfd { 0%, 56% { opacity: 0; } 57%, 70% { opacity: 1; } 71%, 100% { opacity: 0; } }
+    @keyframes dfg { 0%, 74% { opacity: 0; } 75%, 91% { opacity: 1; } 92%, 100% { opacity: 0; } }
+    @keyframes mug-desk { 0%, 51% { opacity: 1; } 52%, 74% { opacity: 0; } 75%, 100% { opacity: 1; } }
+
+    .st-1 { animation: st1 1.8s steps(1) infinite; }
+    .st-2 { animation: st2 1.8s steps(1) infinite; }
+    .st-3 { animation: st3 1.8s steps(1) infinite; }
+    @keyframes st1 { 0%, 32% { opacity: 0.85; } 33%, 100% { opacity: 0; } }
+    @keyframes st2 { 0%, 32% { opacity: 0; } 33%, 65% { opacity: 0.85; } 66%, 100% { opacity: 0; } }
+    @keyframes st3 { 0%, 65% { opacity: 0; } 66%, 99% { opacity: 0.85; } 100% { opacity: 0; } }
+
+    .plush-heart { animation: bob-h 2.6s steps(2) infinite; }
+    @keyframes bob-h { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+      .sky-morning, .sky-noon, .sky-sunset, .beam-morning, .beam-noon, .beam-sunset,
+      .dev-f2, .dev-lift, .dev-drink, .dev-gl, .ag-2, .ag-3, .pm-2, .pm-3, .pm-4, .pm-5, .st-2, .st-3,
+      .cat-str, .cat-hdn, .cat-pl-a, .cat-pl-b, .cat-hup, .cat-win-a, .cat-win-b, .cat-slp-2, .zz-1, .zz-3 { opacity: 0 !important; }
+      .sky-night, .stars-a, .city-lights, .night-room, .dev-f1, .desk-mug-wrap, .ag-1, .pm-1, .st-1,
+      .yarn-idle, .cat-slp-1, .cat-zzz-wrap, .zz-2 { opacity: 1 !important; }
+      #celestial-wheel { transform: rotate(196deg) !important; }
+      #moon-upright { transform: rotate(-196deg) !important; }
+    }"""
+
+    wx_px, wy_px, ww_px, wh_px = WX * S, WY * S, WW * S, WH * S
+    banner_svg = f"""
+  <g id="banner-scene" clip-path="url(#banner-clip)">
+    <rect x="0" y="0" width="840" height="188" fill="#0D0E10"/>
+
+    <g clip-path="url(#win-clip)">
+      <g class="sky-morning">
+        {build_sky_bands_svg(wx_px, wy_px, ww_px, wh_px, ["#4A72A0", "#7AA6C9", "#C5C8BD", "#ECBE91"])}
+      </g>
+      <g class="sky-noon">
+        {build_sky_bands_svg(wx_px, wy_px, ww_px, wh_px, ["#2C69B3", "#5297D4", "#8AC2E8", "#C8E6F5"])}
+      </g>
+      <g class="sky-sunset">
+        {build_sky_bands_svg(wx_px, wy_px, ww_px, wh_px, ["#262147", "#6E3A5C", "#CC6852", "#F2AE68"])}
+      </g>
+      <g class="sky-night">
+        {build_sky_bands_svg(wx_px, wy_px, ww_px, wh_px, ["#090E20", "#111B36", "#1A294C", "#243761"])}
+      </g>
+
+      <g class="stars-a">{stars_a.to_svg_paths(S)}</g>
+      <g class="stars-b">{stars_b.to_svg_paths(S)}</g>
+
+      <g transform="translate({pivot_x}, {pivot_y})">
+        <g id="celestial-wheel">
+          <g transform="translate(0, {-orbit_r})">{sun_paths}</g>
+          <g transform="translate(0, {orbit_r})">
+            <g id="moon-upright">{moon_paths}</g>
+          </g>
         </g>
-        <line class="content-cursor cur-w-{w} cur-del-{cls_idx}" x1="36" y1="{y_left - 11}" x2="36" y2="{y_left + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      </g>''')
-        y_left += 18
+      </g>
 
-    y_left += 15
-    y_os_header = y_left
-    y_left += 20
-    os_svg = []
-    for idx, o in enumerate(os_raw, 1):
-        cls_idx = min(idx, 12)
-        o_esc = html.escape(o)
-        clip_id = f"clip-waka-os-{idx}"
-        w = max(int(round(len(o) * 7.2)) + 2, 12)
-        unique_widths.add(w)
-        clip_defs.append(f'<clipPath id="{clip_id}"><rect class="clip-stencil clip-stat-anim clip-del-{cls_idx}" x="36" y="{y_left - 12}" width="{w + 4}" height="18" /></clipPath>')
-        os_svg.append(f'''<g class="stat-row">
-        <text x="20" y="{y_left}"><tspan fill="{THEME["stat_bullet"]}">●</tspan></text>
-        <g clip-path="url(#{clip_id})">
-          <text x="36" y="{y_left}" class="stat-item">{o_esc}</text>
-        </g>
-        <line class="content-cursor cur-w-{w} cur-del-{cls_idx}" x1="36" y1="{y_left - 11}" x2="36" y2="{y_left + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      </g>''')
-        y_left += 18
+      <g class="win-clouds">{clouds.to_svg_paths(S)}</g>
+      <g id="skyline">{skyline.to_svg_paths(S)}</g>
+      <g class="city-lights">{city_lights.to_svg_paths(S)}</g>
+    </g>
 
-    y_left += 15
-    y_perf_header = y_left
-    y_left += 20
-    w_time = max(int(round((len("WEEKLY TOTAL: ") + len(time_str)) * 7.5)) + 4, 12)
-    w_avg = max(int(round((len("DAILY AVG:    ") + len(avg_str)) * 7.5)) + 4, 12)
-    unique_widths.add(w_time)
-    unique_widths.add(w_avg)
-    clip_defs.append(f'<clipPath id="clip-perf-1"><rect class="clip-stencil clip-stat-anim clip-del-1" x="20" y="{y_left - 12}" width="{w_time + 4}" height="18" /></clipPath>')
-    clip_defs.append(f'<clipPath id="clip-perf-2"><rect class="clip-stencil clip-stat-anim clip-del-2" x="20" y="{y_left + 18 - 12}" width="{w_avg + 4}" height="18" /></clipPath>')
-    perf_svg = [
-        f'''<g class="stat-row">
-        <g clip-path="url(#clip-perf-1)">
-          <text x="20" y="{y_left}" class="stat-item" xml:space="preserve"><tspan fill="{THEME["perf_time_label"]}" font-weight="bold">WEEKLY TOTAL:</tspan> <tspan id="stat-time">{html.escape(time_str)}</tspan></text>
-        </g>
-        <line class="content-cursor cur-w-{w_time} cur-del-1" x1="20" y1="{y_left - 11}" x2="20" y2="{y_left + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      </g>''',
-        f'''<g class="stat-row">
-        <g clip-path="url(#clip-perf-2)">
-          <text x="20" y="{y_left + 18}" class="stat-item" xml:space="preserve"><tspan fill="{THEME["perf_avg_label"]}" font-weight="bold">DAILY AVG:   </tspan> <tspan id="stat-avg">{html.escape(avg_str)}</tspan></text>
-        </g>
-        <line class="content-cursor cur-w-{w_avg} cur-del-2" x1="20" y1="{y_left + 18 - 11}" x2="20" y2="{y_left + 18 + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      </g>'''
+    <g id="room-interior">{room.to_svg_paths(S)}</g>
+    <g id="win-mullions">{mullions.to_svg_paths(S)}</g>
+    <g class="pc-led">{pc_led.to_svg_paths(S)}</g>
+
+    <g class="pm-1">{pomo_f1.to_svg_paths(S)}</g>
+    <g class="pm-2">{pomo_f2.to_svg_paths(S)}</g>
+    <g class="pm-3">{pomo_f3.to_svg_paths(S)}</g>
+    <g class="pm-4">{pomo_f4.to_svg_paths(S)}</g>
+    <g class="pm-5">{pomo_f5.to_svg_paths(S)}</g>
+
+    <g class="ag-1">{ag_f1.to_svg_paths(S)}</g>
+    <g class="ag-2">{ag_f2.to_svg_paths(S)}</g>
+    <g class="ag-3">{ag_f3.to_svg_paths(S)}</g>
+
+    <g class="yarn-idle">{yarn_idle.to_svg_paths(S)}</g>
+
+    <g class="cat-str">{cat_stretch.to_svg_paths(S)}</g>
+    <g class="cat-hdn">{cat_hop_down.to_svg_paths(S)}</g>
+    <g class="cat-pl-a">{cat_play_a.to_svg_paths(S)}</g>
+    <g class="cat-pl-b">{cat_play_b.to_svg_paths(S)}</g>
+    <g class="cat-hup">{cat_hop_up.to_svg_paths(S)}</g>
+    <g class="cat-win-a">{cat_win_a.to_svg_paths(S)}</g>
+    <g class="cat-win-b">{cat_win_b.to_svg_paths(S)}</g>
+    <g class="cat-slp-1">{cat_sleep_1.to_svg_paths(S)}</g>
+    <g class="cat-slp-2">{cat_sleep_2.to_svg_paths(S)}</g>
+    <g class="cat-zzz-wrap">
+      <g class="zz-1">{zzz_1.to_svg_paths(S)}</g>
+      <g class="zz-2">{zzz_2.to_svg_paths(S)}</g>
+      <g class="zz-3">{zzz_3.to_svg_paths(S)}</g>
+    </g>
+
+    <g class="desk-mug-wrap">
+      {desk_mug.to_svg_paths(S)}
+      <g class="st-1">{st1.to_svg_paths(S)}</g>
+      <g class="st-2">{st2.to_svg_paths(S)}</g>
+      <g class="st-3">{st3.to_svg_paths(S)}</g>
+    </g>
+
+    <g class="plush-heart">{heart_cv.to_svg_paths(S)}</g>
+
+    <g id="dev-chair-base">{cv_dev_lower.to_svg_paths(S)}</g>
+    <g class="dev-f1">{cv_dev_code1.to_svg_paths(S)}</g>
+    <g class="dev-f2">{cv_dev_code2.to_svg_paths(S)}</g>
+    <g class="dev-lift">{cv_dev_sip_lift.to_svg_paths(S)}</g>
+    <g class="dev-drink">{cv_dev_sip_drk.to_svg_paths(S)}</g>
+    <g class="dev-gl">{cv_dev_glance.to_svg_paths(S)}</g>
+
+    <g class="beam-morning">
+      <polygon points="592,20 744,20 822,136 654,136" fill="url(#beam-morn-grad)"/>
+    </g>
+    <g class="beam-noon">
+      <polygon points="592,20 744,20 756,136 582,136" fill="url(#beam-noon-grad)"/>
+    </g>
+    <g class="beam-sunset">
+      <polygon points="592,20 744,20 662,136 496,136" fill="url(#beam-sunset-grad)"/>
+    </g>
+
+    <g class="night-room">
+      <rect x="240" y="0" width="600" height="188" fill="#070B18" opacity="0.28"/>
+      <rect x="418" y="60" width="78" height="2" fill="#FFE8A8" shape-rendering="crispEdges"/>
+      <polygon points="416,62 498,62 558,136 376,136" fill="url(#shelf-lamp-cone)"/>
+      <ellipse cx="364" cy="110" rx="28" ry="22" fill="url(#pc-glass-glow)"/>
+      <ellipse cx="480" cy="40" rx="54" ry="26" fill="url(#plush-glow)"/>
+    </g>
+
+    <rect x="0" y="0" width="840" height="188" fill="url(#left-fade)"/>
+  </g>"""
+
+    extra_defs = f"""
+    <clipPath id="banner-clip"><rect x="1" y="1" width="838" height="187"/></clipPath>
+    <clipPath id="win-clip"><rect x="{wx_px}" y="{wy_px}" width="{ww_px}" height="{wh_px}"/></clipPath>
+    <linearGradient id="left-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D0E10" stop-opacity="1"/>
+      <stop offset="28%" stop-color="#0D0E10" stop-opacity="0.98"/>
+      <stop offset="36%" stop-color="#0D0E10" stop-opacity="0.72"/>
+      <stop offset="44%" stop-color="#0D0E10" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beam-morn-grad" x1="0.2" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#FFF0C8" stop-opacity="0.20"/>
+      <stop offset="68%" stop-color="#FFE4A8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#FFE4A8" stop-opacity="0.01"/>
+    </linearGradient>
+    <linearGradient id="beam-noon-grad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFF8E3" stop-opacity="0.22"/>
+      <stop offset="72%" stop-color="#FFF8E3" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#FFF8E3" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="beam-sunset-grad" x1="0.85" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#F29E5E" stop-opacity="0.24"/>
+      <stop offset="68%" stop-color="#E87D55" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#E06C50" stop-opacity="0.01"/>
+    </linearGradient>
+    <linearGradient id="shelf-lamp-cone" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FFE094" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#FFD075" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#FFD075" stop-opacity="0.02"/>
+    </linearGradient>
+    <radialGradient id="pc-glass-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4EE6C2" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#4EE6C2" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="plush-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE0B5" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFE0B5" stop-opacity="0"/>
+    </radialGradient>"""
+
+    return banner_svg, extra_defs, anim_css
+
+
+# ---------------------------------------------------------------------------
+# BANNER THEME 2: STANDALONE PIXEL SCENERY (Option A Alternate Theme)
+# ---------------------------------------------------------------------------
+def build_scenery_banner():
+    COLS, ROWS, S = 420, 94, 2
+    WATER_Y = 68
+    pivot_x, pivot_y, orbit_r = 612, 138, 96
+
+    def far_h(x):
+        return (
+            55.0
+            - 18.0 * math.exp(-((x - 278) / 52.0) ** 2)
+            - 13.0 * math.exp(-((x - 362) / 42.0) ** 2)
+            - 8.0 * math.exp(-((x - 196) / 40.0) ** 2)
+            - 1.8 * math.sin(x * 0.05)
+        )
+
+    def near_h(x):
+        return (
+            64.0
+            - 12.0 * math.exp(-((x - 232) / 44.0) ** 2)
+            - 16.5 * math.exp(-((x - 336) / 52.0) ** 2)
+            - 7.5 * math.exp(-((x - 404) / 30.0) ** 2)
+            - 1.2 * math.cos(x * 0.075)
+        )
+
+    far_ridge = PixelCanvas(COLS, ROWS)
+    near_ridge = PixelCanvas(COLS, ROWS)
+    cabin_lit = PixelCanvas(COLS, ROWS)
+    for x in range(110, COLS):
+        fy = int(round(far_h(x)))
+        for y in range(max(0, fy), WATER_Y):
+            far_ridge.px(x, y, "#1E2A45")
+        ny = int(round(near_h(x)))
+        for y in range(max(0, ny), WATER_Y):
+            near_ridge.px(x, y, "#111728")
+
+    groves = [
+        (195, 7), (201, 10), (208, 8), (214, 5),
+        (252, 8), (259, 6), (266, 10), (272, 7),
+        (296, 6), (303, 9), (309, 5),
+        (356, 8), (363, 11), (371, 9), (378, 6),
+        (398, 9), (405, 7), (412, 10),
     ]
-    y_left += 36
+    for tx, th in groves:
+        ny = int(round(near_h(tx)))
+        top = ny - th
+        near_ridge.px(tx, top, "#111728")
+        for lv in range(1, th + 1):
+            half = 1 if lv <= 2 else (2 if lv <= 5 else (3 if lv <= 8 else 4))
+            near_ridge.rect(tx - half, top + lv, half * 2 + 1, 1, "#111728")
 
-    # Right column: Current Projects (x=310)
-    y_right = y_waka_lists_top
-    projects_svg = []
-    y_right += 20
-    for idx, prj in enumerate(projects_raw, 1):
-        cls_idx = min(idx, 12)
-        prj_esc = html.escape(prj)
-        clip_id = f"clip-prj-{idx}"
-        w = max(int(round(len(prj) * 7.2)) + 2, 12)
-        unique_widths.add(w)
-        clip_defs.append(f'<clipPath id="{clip_id}"><rect class="clip-stencil clip-stat-anim clip-del-{cls_idx}" x="326" y="{y_right - 12}" width="{w + 4}" height="18" /></clipPath>')
-        projects_svg.append(f'''<g class="stat-row">
-        <text x="310" y="{y_right}"><tspan fill="{THEME["stat_bullet"]}">●</tspan></text>
-        <g clip-path="url(#{clip_id})">
-          <text x="326" y="{y_right}" class="stat-item stat-project">{prj_esc}</text>
+    cy = int(round(near_h(336))) - 7
+    near_ridge.rect(330, cy + 2, 12, 6, "#111728")
+    near_ridge.rect(328, cy + 2, 16, 2, "#24304D")
+    near_ridge.rect(331, cy, 10, 2, "#24304D")
+    near_ridge.rect(339, cy - 3, 2, 4, "#111728")
+    cabin_lit.rect(334, cy + 4, 4, 3, "#FFD275")
+
+    for x in range(364, COLS):
+        sy = ROWS - 1 - int((x - 364) * 0.14)
+        for y in range(sy, ROWS):
+            near_ridge.px(x, y, "#0B0F1A")
+
+    stars_a = PixelCanvas(COLS, ROWS)
+    stars_b = PixelCanvas(COLS, ROWS)
+    for sx, sy in [(184, 9), (212, 16), (244, 8), (272, 19), (306, 11), (340, 14), (376, 9), (402, 17), (228, 26), (358, 25)]:
+        stars_a.rect(sx, sy, 1, 1, "#F2F5FF")
+    for sx, sy in [(258, 12), (388, 13)]:
+        stars_a.rect(sx - 1, sy, 3, 1, "#FFFFFF")
+        stars_a.rect(sx, sy - 1, 1, 3, "#FFFFFF")
+    for sx, sy in [(198, 18), (236, 13), (288, 16), (324, 8), (364, 19), (396, 11)]:
+        stars_b.rect(sx, sy, 1, 1, "#B8C7E8")
+
+    clouds = PixelCanvas(COLS, ROWS)
+    c_big = [".....CCCCCCCC......", "...CCCCCCCCCCCC....", ".CCCCCCCCCCCCCCCC..", "..SSSSSSSSSSSSSS..."]
+    c_med = ["...CCCCCC...", ".CCCCCCCCCC.", "..SSSSSSSS.."]
+    clouds.sprite(194, 16, c_big, {"C": "#F2F5FA", "S": "#BCC8DB"})
+    clouds.sprite(296, 22, c_med, {"C": "#F2F5FA", "S": "#BCC8DB"})
+    clouds.sprite(366, 14, c_med, {"C": "#F2F5FA", "S": "#BCC8DB"})
+
+    sun_cv = PixelCanvas(12, 12)
+    sun_cv.sprite(0, 0, [
+        "....OOOO....", "..OOYYYYOO..", ".OYYYYYYYYO.", ".OYYWWWWYYO.",
+        "OYYWWWWWWYYO", "OYYWWWWWWYYO", "OYYWWWWWWYYO", "OYYWWWWWWYYO",
+        ".OYYWWWWYYO.", ".OYYYYYYYYO.", "..OOYYYYOO..", "....OOOO....",
+    ], {"O": "#F2B65A", "Y": "#FFE285", "W": "#FFF9DB"})
+    sun_paths = sun_cv.to_svg_paths(S, ox=-12, oy=-12)
+
+    moon_cv = PixelCanvas(12, 12)
+    moon_cv.sprite(0, 0, [
+        ".....MMMM...", "...MMMMM....", "..MMMM......", ".MMMM.......",
+        "MMMM........", "MMM.........", "MMM.........", "MMMM........",
+        ".MMMM.......", "..MMMM......", "...MMMMM....", ".....MMMM...",
+    ], {"M": "#F2EFE0"})
+    moon_paths = moon_cv.to_svg_paths(S, ox=-12, oy=-12)
+
+    shimmer = PixelCanvas(COLS, ROWS)
+    for ry in range(WATER_Y + 3, ROWS - 2, 3):
+        shimmer.rect(240 + (ry % 7) * 8, ry, 28, 1, "#FFFFFF")
+        shimmer.rect(318 - (ry % 5) * 6, ry, 22, 1, "#FFFFFF")
+
+    anim_css = """
+    .sky-noon, .sky-sunset, .sky-night, .stars-a, .stars-b, .cabin-lit { opacity: 0; }
+    #sc-wheel {
+      transform-origin: 0px 0px;
+      animation: sc-orbit 20s linear infinite;
+    }
+    @keyframes sc-orbit {
+      0%   { transform: rotate(-72deg); }
+      25%  { transform: rotate(0deg); }
+      50%  { transform: rotate(62deg); }
+      75%  { transform: rotate(192deg); }
+      100% { transform: rotate(288deg); }
+    }
+    #sc-moon-up {
+      transform-origin: 0px 0px;
+      animation: sc-mcounter 20s linear infinite;
+    }
+    @keyframes sc-mcounter {
+      0%   { transform: rotate(72deg); }
+      25%  { transform: rotate(0deg); }
+      50%  { transform: rotate(-62deg); }
+      75%  { transform: rotate(-192deg); }
+      100% { transform: rotate(-288deg); }
+    }
+    .sky-morning { animation: sk-morn 20s linear infinite; }
+    .sky-noon    { animation: sk-noon 20s linear infinite; }
+    .sky-sunset  { animation: sk-suns 20s linear infinite; }
+    .sky-night   { animation: sk-nigh 20s linear infinite; }
+    @keyframes sk-morn { 0%, 10% { opacity: 1; } 22%, 88% { opacity: 0; } 96%, 100% { opacity: 1; } }
+    @keyframes sk-noon { 0%, 12% { opacity: 0; } 22%, 38% { opacity: 1; } 48%, 100% { opacity: 0; } }
+    @keyframes sk-suns { 0%, 38% { opacity: 0; } 48%, 58% { opacity: 1; } 68%, 100% { opacity: 0; } }
+    @keyframes sk-nigh { 0%, 56% { opacity: 0; } 66%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    .sc-clouds { animation: sc-drift 26s linear infinite, sc-cf 20s linear infinite; }
+    @keyframes sc-drift { 0% { transform: translateX(-56px); } 100% { transform: translateX(96px); } }
+    @keyframes sc-cf    { 0%, 52% { opacity: 0.78; } 64%, 88% { opacity: 0.20; } 100% { opacity: 0.78; } }
+    .stars-a { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) infinite; }
+    .stars-b { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) 1.2s infinite; }
+    @keyframes twk { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(0.45); } }
+    .cabin-lit { animation: cab-on 20s linear infinite; }
+    @keyframes cab-on { 0%, 46% { opacity: 0; } 56%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    .shimmer { animation: shim 3.2s steps(3) infinite; opacity: 0.22; }
+    @keyframes shim { 0%, 100% { transform: translateX(0px); } 50% { transform: translateX(6px); } }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+      .sky-morning, .sky-noon, .sky-sunset { opacity: 0 !important; }
+      .sky-night, .stars-a, .cabin-lit { opacity: 1 !important; }
+      #sc-wheel { transform: rotate(180deg) !important; }
+      #sc-moon-up { transform: rotate(-180deg) !important; }
+    }"""
+
+    banner_svg = f"""
+  <g id="banner-scene" clip-path="url(#banner-clip)">
+    <rect x="0" y="0" width="840" height="188" fill="#0D0E10"/>
+
+    <g class="sky-morning">
+      {build_sky_bands_svg(220, 0, 620, 136, ["#416896", "#6D9BC1", "#B7C5BE", "#EBC196"])}
+      {build_sky_bands_svg(220, 136, 620, 52, ["#B0998E", "#6F89A8", "#47658A"])}
+    </g>
+    <g class="sky-noon">
+      {build_sky_bands_svg(220, 0, 620, 136, ["#2964AB", "#4B90CE", "#82BBE3", "#C2E2F2"])}
+      {build_sky_bands_svg(220, 136, 620, 52, ["#6DA8D6", "#4A82B8", "#2E5E91"])}
+    </g>
+    <g class="sky-sunset">
+      {build_sky_bands_svg(220, 0, 620, 136, ["#241F45", "#6B385C", "#C96552", "#F0AA67"])}
+      {build_sky_bands_svg(220, 136, 620, 52, ["#B56254", "#663653", "#2E2242"])}
+    </g>
+    <g class="sky-night">
+      {build_sky_bands_svg(220, 0, 620, 136, ["#0A0F21", "#121C38", "#1B2A4D", "#253961"])}
+      {build_sky_bands_svg(220, 136, 620, 52, ["#1A294A", "#111B36", "#0A1024"])}
+    </g>
+
+    <g class="stars-a">{stars_a.to_svg_paths(S)}</g>
+    <g class="stars-b">{stars_b.to_svg_paths(S)}</g>
+
+    <g clip-path="url(#sky-clip)">
+      <g transform="translate({pivot_x}, {pivot_y})">
+        <g id="sc-wheel">
+          <g transform="translate(0, {-orbit_r})">{sun_paths}</g>
+          <g transform="translate(0, {orbit_r})">
+            <g id="sc-moon-up">{moon_paths}</g>
+          </g>
         </g>
-        <line class="content-cursor cur-w-{w} cur-del-{cls_idx}" x1="326" y1="{y_right - 11}" x2="326" y2="{y_right + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      </g>''')
-        y_right += 18
-
-    y_cursor = max(y_left, y_right) + 28
-
-    # Section 4: Skills
-    y_skills_prompt = y_cursor
-    y_skills_block = y_skills_prompt + 26
-    y_skills_top = y_skills_block
-
-    # Left column skills (x=20)
-    y_sk_left = y_skills_top + 20
-    sk_os_svg = []
-    for idx, item in enumerate(skills.get('operating_systems', []), 1):
-        cls_idx = min(idx, 12)
-        name_esc = html.escape(item['name'])
-        clip_id = f"clip-sk-os-{idx}"
-        w = max(int(round(len(item['name']) * 7.2)) + 2, 12)
-        unique_widths.add(w)
-        clip_defs.append(f'<clipPath id="{clip_id}"><rect class="clip-stencil clip-stat-anim clip-del-{cls_idx}" x="44" y="{y_sk_left - 12}" width="{w + 4}" height="18" /></clipPath>')
-        sk_os_svg.append(f'''<g class="skill-entry">
-      <image href="{item['icon']}" x="20" y="{y_sk_left - 13}" width="16" height="16" />
-      <g clip-path="url(#{clip_id})">
-        <text x="44" y="{y_sk_left}" class="skill-name">{name_esc}</text>
       </g>
-      <line class="content-cursor cur-w-{w} cur-del-{cls_idx}" x1="44" y1="{y_sk_left - 11}" x2="44" y2="{y_sk_left + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-    </g>''')
-        y_sk_left += 22
+    </g>
 
-    y_sk_left += 15
-    y_sk_ed_header = y_sk_left
-    y_sk_left += 20
-    sk_ed_svg = []
-    for idx, item in enumerate(skills.get('editors', []), 1):
-        cls_idx = min(idx, 12)
-        name_esc = html.escape(item['name'])
-        clip_id = f"clip-sk-ed-{idx}"
-        w = max(int(round(len(item['name']) * 7.2)) + 2, 12)
-        unique_widths.add(w)
-        clip_defs.append(f'<clipPath id="{clip_id}"><rect class="clip-stencil clip-stat-anim clip-del-{cls_idx}" x="44" y="{y_sk_left - 12}" width="{w + 4}" height="18" /></clipPath>')
-        sk_ed_svg.append(f'''<g class="skill-entry">
-      <image href="{item['icon']}" x="20" y="{y_sk_left - 13}" width="16" height="16" />
-      <g clip-path="url(#{clip_id})">
-        <text x="44" y="{y_sk_left}" class="skill-name">{name_esc}</text>
-      </g>
-      <line class="content-cursor cur-w-{w} cur-del-{cls_idx}" x1="44" y1="{y_sk_left - 11}" x2="44" y2="{y_sk_left + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-    </g>''')
-        y_sk_left += 22
+    <g class="sc-clouds">{clouds.to_svg_paths(S)}</g>
+    <g id="far-ridge">{far_ridge.to_svg_paths(S)}</g>
+    <g id="near-ridge">{near_ridge.to_svg_paths(S)}</g>
+    <g class="cabin-lit">{cabin_lit.to_svg_paths(S)}</g>
+    <g class="shimmer">{shimmer.to_svg_paths(S)}</g>
 
-    # Right column skills (x=310)
-    y_sk_right = y_skills_top + 20
-    sk_de_svg = []
-    for idx, item in enumerate(skills.get('desktop_environments', []), 1):
-        cls_idx = min(idx, 12)
-        name_esc = html.escape(item['name'])
-        clip_id = f"clip-sk-de-{idx}"
-        w = max(int(round(len(item['name']) * 7.2)) + 2, 12)
-        unique_widths.add(w)
-        clip_defs.append(f'<clipPath id="{clip_id}"><rect class="clip-stencil clip-stat-anim clip-del-{cls_idx}" x="334" y="{y_sk_right - 12}" width="{w + 4}" height="18" /></clipPath>')
-        sk_de_svg.append(f'''<g class="skill-entry">
-      <image href="{item['icon']}" x="310" y="{y_sk_right - 13}" width="16" height="16" />
-      <g clip-path="url(#{clip_id})">
-        <text x="334" y="{y_sk_right}" class="skill-name">{name_esc}</text>
-      </g>
-      <line class="content-cursor cur-w-{w} cur-del-{cls_idx}" x1="334" y1="{y_sk_right - 11}" x2="334" y2="{y_sk_right + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-    </g>''')
-        y_sk_right += 22
+    <rect x="0" y="0" width="840" height="188" fill="url(#left-fade)"/>
+  </g>"""
 
-    y_sk_right += 15
-    y_sk_lt_header = y_sk_right
-    y_sk_right += 20
-    sk_lt_svg = []
-    for idx, item in enumerate(skills.get('languages_tools', []), 1):
-        cls_idx = min(idx, 12)
-        name_esc = html.escape(item['name'])
-        clip_id = f"clip-sk-lt-{idx}"
-        w = max(int(round(len(item['name']) * 7.2)) + 2, 12)
-        unique_widths.add(w)
-        clip_defs.append(f'<clipPath id="{clip_id}"><rect class="clip-stencil clip-stat-anim clip-del-{cls_idx}" x="334" y="{y_sk_right - 12}" width="{w + 4}" height="18" /></clipPath>')
-        sk_lt_svg.append(f'''<g class="skill-entry">
-      <image href="{item['icon']}" x="310" y="{y_sk_right - 13}" width="16" height="16" />
-      <g clip-path="url(#{clip_id})">
-        <text x="334" y="{y_sk_right}" class="skill-name">{name_esc}</text>
-      </g>
-      <line class="content-cursor cur-w-{w} cur-del-{cls_idx}" x1="334" y1="{y_sk_right - 11}" x2="334" y2="{y_sk_right + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-    </g>''')
-        y_sk_right += 22
+    extra_defs = """
+    <clipPath id="banner-clip"><rect x="1" y="1" width="838" height="187"/></clipPath>
+    <clipPath id="sky-clip"><rect x="220" y="1" width="619" height="135"/></clipPath>
+    <linearGradient id="left-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D0E10" stop-opacity="1"/>
+      <stop offset="30%" stop-color="#0D0E10" stop-opacity="0.98"/>
+      <stop offset="41%" stop-color="#0D0E10" stop-opacity="0.72"/>
+      <stop offset="51%" stop-color="#0D0E10" stop-opacity="0"/>
+    </linearGradient>"""
 
-    y_cursor = max(y_sk_left, y_sk_right) + 28
+    return banner_svg, extra_defs, anim_css
 
-    # Section 5: Bottom cursor and footer
-    y_final_prompt = y_cursor
-    total_height = y_final_prompt + 55
-    y_footer = total_height - 12
 
-    # Section Headers (9 headers)
-    # Header format: (id_suffix, raw_title, display_title, x, y, font_size, css_class, width)
-    header_configs = [
-        ('lang', 'LANGUAGES I RECENTLY USED', 'LANGUAGES I RECENTLY USED', 20, y_waka_block, 14, 'section-title', 218),
-        ('editors', 'MY CURRENT EDITORS', 'MY CURRENT EDITORS', 20, y_waka_lists_top, 14, 'section-title', 160),
-        ('os', 'CURRENT WORKSPACES', 'CURRENT WORKSPACES', 20, y_os_header, 14, 'section-title', 160),
-        ('perf', 'MY CODING METRICS', 'MY CODING METRICS', 20, y_perf_header, 14, 'section-title', 152),
-        ('projects', "THINGS I'M WORKING ON", "THINGS I'M WORKING ON", 310, y_waka_lists_top, 14, 'section-title', 182),
-        ('sk-os', 'PREFERRED WORKSPACES', 'PREFERRED WORKSPACES', 20, y_skills_top, 13, 'skills-hdr', 165),
-        ('sk-ed', 'WHERE I WRITE CODE', 'WHERE I WRITE CODE', 20, y_sk_ed_header, 13, 'skills-hdr', 150),
-        ('sk-de', 'MY DESKTOP FLAVORS', 'MY DESKTOP FLAVORS', 310, y_skills_top, 13, 'skills-hdr', 150),
-        ('sk-lt', 'MY TECHSTACK', 'MY TECHSTACK', 310, y_sk_lt_header, 13, 'skills-hdr', 105),
+# ---------------------------------------------------------------------------
+# Responsive Col 3 Helpers (Smart Wrapping + 2-Col Packing Without Overlap)
+# ---------------------------------------------------------------------------
+def wrap_project_lines(projects, max_chars=29):
+    if not projects:
+        return ["—"]
+    lines = []
+    cur = ""
+    for proj in projects:
+        p = str(proj).strip()
+        if not p:
+            continue
+        sep = " · " if cur else ""
+        if cur and len(cur) + len(sep) + len(p) > max_chars:
+            lines.append(cur)
+            cur = truncate_label(p, max_chars)
+        else:
+            cur = f"{cur}{sep}{p}" if cur else truncate_label(p, max_chars)
+    if cur:
+        lines.append(cur)
+    return lines or ["—"]
+
+
+def layout_icon_grid(items, resolver, start_x, start_y, col_w=104, row_h=22, short_limit=12, full_limit=26):
+    """
+    Packs short labels (<= 12 chars) into 2 columns per row and automatically gives
+    wider labels (e.g. 'Antigravity CLI', 'Visual Studio Code') a full row so columns
+    never collide, expanding vertical height cleanly downward.
+    """
+    if not items:
+        return f'      <text x="{start_x}" y="{start_y}" class="m-sub">—</text>', start_y + row_h
+
+    svg_parts = []
+    cur_y = start_y
+    col_slot = 0
+    for raw_name in items:
+        name = str(raw_name).strip()
+        if not name:
+            continue
+        is_wide = len(name) > short_limit
+        if is_wide and col_slot == 1:
+            cur_y += row_h
+            col_slot = 0
+
+        x = start_x + (col_slot * col_w)
+        label = truncate_label(name, full_limit if is_wide else short_limit)
+        ic = resolver.resolve(name)
+        svg_parts.append(
+            f'\n      <image href="{ic}" x="{x}" y="{cur_y - 11}" width="13" height="13"/>'
+            f'\n      <text x="{x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(label)}</text>'
+        )
+
+        if is_wide:
+            cur_y += row_h
+            col_slot = 0
+        else:
+            if col_slot == 0:
+                col_slot = 1
+            else:
+                col_slot = 0
+                cur_y += row_h
+
+    if col_slot == 1:
+        cur_y += row_h
+
+    return "".join(svg_parts), cur_y
+
+
+# ---------------------------------------------------------------------------
+# Full Profile Widget Assembler
+# ---------------------------------------------------------------------------
+def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon_fetch=True):
+    resolver = IconResolver(allow_fetch=allow_icon_fetch)
+
+    W, ART_H = 840, 188
+    MONO = "ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
+    SERIF = "Georgia, 'Times New Roman', serif"
+
+    handle = "FRTZHAHN"
+    subtitle = "Aldrin  /  Computer Science · UCC"
+    quote_l1 = '"The sole meaning of life is to serve humanity."'
+    quote_l2 = "— Leo Tolstoy, A Confession."
+
+    # Normalize live WakaTime telemetry
+    langs_raw = waka_stats.get("languages", []) or []
+    languages = []
+    for entry in langs_raw[:10]:
+        if isinstance(entry, dict):
+            lname = str(entry.get("name", "Other")).strip() or "Other"
+            lpct = float(entry.get("percent", 0.0) or 0.0)
+            languages.append((lname, lpct))
+    if not languages:
+        languages = [("Other", 100.0)]
+
+    editors = [
+        (e.get("name") if isinstance(e, dict) else str(e)).strip()
+        for e in (waka_stats.get("editors", []) or [])
     ]
+    editors = [e for e in editors if e]
 
-    header_clips = []
-    header_css = []
-    for hid, rtitle, dtitle, hx, hy, hfs, hcls, hw in header_configs:
-        y_rect = hy - (15 if hfs == 14 else 14)
-        header_clips.append(f'<clipPath id="clip-hdr-{hid}"><rect class="clip-stencil clip-hdr-anim" x="{hx}" y="{y_rect}" width="{hw + 4}" height="22" /></clipPath>')
-        header_css.append(f'''    .cur-hdr-{hid} {{ animation: cur-hdr-{hid} 10s forwards; }}
-    @keyframes cur-hdr-{hid} {{
-      0%, 18.0% {{ transform: translateX(0); opacity: 0; }}
-      18.5% {{ opacity: 1; }}
-      45.0% {{ transform: translateX({hw}px); opacity: 1; }}
-      45.5%, 100% {{ transform: translateX({hw}px); opacity: 0; }}
-    }}''')
+    # Strictly WakaTime-driven operating systems (never recycled static OS lists)
+    os_list = [
+        (o.get("name") if isinstance(o, dict) else str(o)).strip()
+        for o in (waka_stats.get("operating_systems", []) or [])
+    ]
+    os_list = [o for o in os_list if o]
 
-    # Generate dynamic CSS for stat and skill cursors
-    dynamic_css_lines = []
-    for w in sorted(unique_widths):
-        dynamic_css_lines.append(f"""    .cur-w-{w} {{ animation: cur-anim-{w} 10s forwards; }}
-    @keyframes cur-anim-{w} {{
-      0%, 20.0% {{ transform: translateX(0); opacity: 0; }}
-      20.5% {{ opacity: 1; }}
-      55.0% {{ transform: translateX({w}px); opacity: 1; }}
-      55.5%, 100% {{ transform: translateX({w}px); opacity: 0; }}
-    }}""")
+    projects = [
+        (p.get("name") if isinstance(p, dict) else str(p)).strip()
+        for p in (waka_stats.get("projects", []) or [])
+    ]
+    projects = [p for p in projects if p][:6]
 
-    for i in range(1, 13):
-        d = round(0.08 * i, 2)
-        dynamic_css_lines.append(f"    .clip-del-{i} {{ animation-delay: {d}s; }}")
-        dynamic_css_lines.append(f"    .cur-del-{i}  {{ animation-delay: {d}s; }}")
+    weekly_raw = waka_stats.get("human_readable_total_including_other_language", "0 secs")
+    daily_raw = waka_stats.get("human_readable_daily_average_including_other_language", "0 secs")
+    weekly_total = format_duration_compact(weekly_raw, per_day=False)
+    daily_avg = format_duration_compact(daily_raw, per_day=True)
 
-    dynamic_stat_css = "\n".join(dynamic_css_lines)
-    header_css_str = "\n".join(header_css)
-    all_clip_defs_str = "\n    ".join(clip_defs)
-    header_clips_str = "\n    ".join(header_clips)
+    pr_pct = int(round(float(gh_stats.get("pr_pct", 80.0))))
+    issue_pct = int(round(float(gh_stats.get("issue_pct", 100.0))))
+    streak_days = int(gh_stats.get("streak_days", 19))
 
-    # ---------------- SVG Assembly ----------------
-    svg_out = f"""<svg viewBox="0 0 600 {total_height}" width="600" height="{total_height}" xmlns="http://www.w3.org/2000/svg">
+    if theme_name == "scenery":
+        banner_svg, extra_defs, anim_css = build_scenery_banner()
+    else:
+        banner_svg, extra_defs, anim_css = build_dev_room_banner()
+
+    wm_path = bitmap_wordmark_path(handle, 28, 30, scale=3, letter_gap=1)
+
+    # ---------------- Dynamic Bottom Telemetry Deck ----------------
+    deck_top = ART_H + 26
+
+    # Column 1: LANGUAGES FOR 7 DAYS
+    lang_rows = []
+    y1 = deck_top + 26
+    for lname, lpct in languages:
+        ic = resolver.resolve(lname)
+        disp_name = truncate_label(lname, 12)
+        blocks = 20
+        filled = max(1, min(blocks, int(round(blocks * (lpct / 100.0))))) if lpct > 0 else 0
+        segs = []
+        for i in range(blocks):
+            bx = 132 + i * 6
+            is_on = i < filled
+            fill = "#EAE8E1" if is_on else "#323640"
+            h_px = 8 if is_on else 4
+            y_off = (y1 - 8) if is_on else (y1 - 6)
+            segs.append(
+                f'<rect x="{bx}" y="{y_off}" width="4" height="{h_px}" fill="{fill}" shape-rendering="crispEdges"/>'
+            )
+        lang_rows.append(
+            f'\n      <image href="{ic}" x="24" y="{y1 - 11}" width="14" height="14"/>'
+            f'\n      <text x="45" y="{y1}" class="m-label">{html.escape(disp_name)}</text>'
+            f'\n      {"".join(segs)}'
+            f'\n      <text x="308" y="{y1}" text-anchor="end" class="m-num">{lpct:.1f}%</text>'
+        )
+        y1 += 26
+
+    # Column 2: GITHUB STATS + CODING METRICS
+    y2_stats = deck_top
+    y2_metrics_hdr = deck_top + 96
+    y2_bottom = y2_metrics_hdr + 62
+
+    # Column 3: CURRENTLY WORKING ON + MY WORKING SPACE + ENVIRONMENT
+    y3 = deck_top
+    proj_lines = wrap_project_lines(projects, max_chars=29)
+    proj_svg_parts = []
+    y3_proj_cur = y3 + 22
+    for pline in proj_lines:
+        proj_svg_parts.append(f'  <text x="612" y="{y3_proj_cur}" class="m-label">{html.escape(pline)}</text>')
+        y3_proj_cur += 18
+    y3_div1 = y3_proj_cur - 2
+    y3_ws_hdr = y3_div1 + 20
+    ws_svg, y3_after_ed = layout_icon_grid(editors, resolver, start_x=612, start_y=y3_ws_hdr + 18)
+
+    y3_div2 = y3_after_ed + 4
+    y3_env_hdr = y3_div2 + 20
+    env_svg, y3_bottom = layout_icon_grid(os_list, resolver, start_x=612, start_y=y3_env_hdr + 18)
+
+    total_h = max(y1 + 14, y2_bottom + 14, y3_bottom + 12)
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{total_h}" viewBox="0 0 {W} {total_h}">
   <defs>
-    <!-- Typewriter Command Clip Paths (Using scaleX for 100% WebKit hardware compatibility) -->
-    <clipPath id="clip-fastfetch">
-      <rect class="clip-stencil clip-fastfetch-anim" x="180" y="{y_fastfetch_prompt - 16}" width="80" height="24" />
-    </clipPath>
-    <clipPath id="clip-cat">
-      <rect class="clip-stencil clip-cat-anim" x="180" y="{y_bio_prompt - 16}" width="140" height="24" />
-    </clipPath>
-    <clipPath id="clip-htop">
-      <rect class="clip-stencil clip-htop-anim" x="180" y="{y_waka_prompt - 16}" width="105" height="24" />
-    </clipPath>
-    <clipPath id="clip-skills">
-      <rect class="clip-stencil clip-skills-anim" x="180" y="{y_skills_prompt - 16}" width="140" height="24" />
-    </clipPath>
-
-    <!-- Bio Sequential Line Clip Paths -->
-    <clipPath id="clip-bio-1">
-      <rect class="clip-stencil clip-bio1-anim" x="20" y="{y_bio_1 - 14}" width="145" height="20" />
-    </clipPath>
-    <clipPath id="clip-bio-2">
-      <rect class="clip-stencil clip-bio2-anim" x="20" y="{y_bio_2 - 14}" width="175" height="20" />
-    </clipPath>
-    <clipPath id="clip-bio-3">
-      <rect class="clip-stencil clip-bio3-anim" x="20" y="{y_bio_3 - 14}" width="260" height="20" />
-    </clipPath>
-
-    <!-- Fastfetch Brain and Misc Clip Paths -->
-    <clipPath id="clip-brain">
-      <rect class="clip-stencil clip-brain-anim" x="160" y="{y_fastfetch_block + 96 - 14}" width="345" height="20" />
-    </clipPath>
-    <clipPath id="clip-misc">
-      <rect class="clip-stencil clip-misc-anim" x="160" y="{y_fastfetch_block + 116 - 14}" width="382" height="20" />
-    </clipPath>
-
-    <!-- Section and Category Header Clip Paths -->
-    {header_clips_str}
-
-    <!-- Content Items Dynamic Clip Paths -->
-    {all_clip_defs_str}
+{extra_defs}
   </defs>
-
   <style>
-    /* Typography and Base Styles */
-    text {{
-      font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
-      dominant-baseline: alphabetic;
-    }}
-
-    .prompt-host {{ fill: {THEME['prompt_host']}; font-size: 14px; }}
-    .prompt-colon {{ fill: {THEME['prompt_colon']}; font-size: 14px; }}
-    .prompt-dir   {{ fill: {THEME['prompt_dir']}; font-weight: bold; font-size: 14px; }}
-    .prompt-char  {{ fill: {THEME['prompt_colon']}; font-size: 14px; }}
-    .cmd-text     {{ fill: {THEME['cmd']}; font-size: 14px; }}
-
-    .cmd-cursor {{
-      fill: {THEME['cursor']};
-      font-size: 14px;
-      animation: cursor-blink 0.8s infinite;
-    }}
-    @keyframes cursor-blink {{
-      0%, 49% {{ opacity: 1; }}
-      50%, 100% {{ opacity: 0; }}
-    }}
-
-    /* Stencil Transforms for WebKit compatibility */
-    .clip-stencil {{
-      transform-box: fill-box;
-      transform-origin: left;
-    }}
-
-    /* Content Aqua Vertical Cursor */
-    .content-cursor {{
-      opacity: 0;
-    }}
-
-    /* Command Typography / Typewriter Stencils and Cursor Synchronizers (Smooth Linear Entrance: 10s) */
-    .clip-fastfetch-anim {{ animation: type-fastfetch 10s forwards; }}
-    .cursor-fastfetch-anim {{ animation: cursor-fastfetch 10s forwards; }}
-
-    .clip-cat-anim       {{ animation: type-cat 10s forwards; }}
-    .cursor-cat-anim     {{ animation: cursor-cat 10s forwards; }}
-
-    .clip-htop-anim      {{ animation: type-htop 10s forwards; }}
-    .cursor-htop-anim    {{ animation: cursor-htop 10s forwards; }}
-
-    .clip-skills-anim    {{ animation: type-skills 10s forwards; }}
-    .cursor-skills-anim  {{ animation: cursor-skills 10s forwards; }}
-
-    @keyframes type-fastfetch {{
-      0% {{ transform: scaleX(0); }}
-      24.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cursor-fastfetch {{
-      0% {{ transform: translateX(-76px); }}
-      24.0%, 100% {{ transform: translateX(0); }}
-    }}
-
-    @keyframes type-cat {{
-      0% {{ transform: scaleX(0); }}
-      24.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cursor-cat {{
-      0% {{ transform: translateX(-135px); }}
-      24.0%, 100% {{ transform: translateX(0); }}
-    }}
-
-    @keyframes type-htop {{
-      0% {{ transform: scaleX(0); }}
-      24.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cursor-htop {{
-      0% {{ transform: translateX(-101px); }}
-      24.0%, 100% {{ transform: translateX(0); }}
-    }}
-
-    @keyframes type-skills {{
-      0% {{ transform: scaleX(0); }}
-      24.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cursor-skills {{
-      0% {{ transform: translateX(-135px); }}
-      24.0%, 100% {{ transform: translateX(0); }}
-    }}
-
-    /* Bio Sequential Keyframes with Synchronized Aqua Cursor */
-    .clip-bio1-anim {{ animation: type-bio-1 10s forwards; }}
-    .cursor-bio1-anim {{ animation: cur-bio-1 10s forwards; }}
-    @keyframes type-bio-1 {{
-      0%, 18.0% {{ transform: scaleX(0); }}
-      44.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cur-bio-1 {{
-      0%, 18.0% {{ transform: translateX(0); opacity: 0; }}
-      18.5% {{ opacity: 1; }}
-      44.0% {{ transform: translateX(140px); opacity: 1; }}
-      44.5%, 100% {{ transform: translateX(140px); opacity: 0; }}
-    }}
-
-    .clip-bio2-anim {{ animation: type-bio-2 10s forwards; }}
-    .cursor-bio2-anim {{ animation: cur-bio-2 10s forwards; }}
-    @keyframes type-bio-2 {{
-      0%, 44.0% {{ transform: scaleX(0); }}
-      70.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cur-bio-2 {{
-      0%, 44.0% {{ transform: translateX(0); opacity: 0; }}
-      44.5% {{ opacity: 1; }}
-      70.0% {{ transform: translateX(169px); opacity: 1; }}
-      70.5%, 100% {{ transform: translateX(169px); opacity: 0; }}
-    }}
-
-    .clip-bio3-anim {{ animation: type-bio-3 10s forwards; }}
-    .cursor-bio3-anim {{ animation: cur-bio-3 10s forwards; }}
-    @keyframes type-bio-3 {{
-      0%, 70.0% {{ transform: scaleX(0); }}
-      94.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cur-bio-3 {{
-      0%, 70.0% {{ transform: translateX(0); opacity: 0; }}
-      70.5% {{ opacity: 1; }}
-      94.0% {{ transform: translateX(250px); opacity: 1; }}
-      94.5%, 100% {{ transform: translateX(250px); opacity: 0; }}
-    }}
-
-    /* Fastfetch Brain and Misc Sequential Keyframes with Aqua Cursor */
-    .clip-brain-anim {{ animation: type-brain 10s forwards; }}
-    .cursor-brain-anim {{ animation: cur-brain 10s forwards; }}
-    @keyframes type-brain {{
-      0%, 18.0% {{ transform: scaleX(0); }}
-      44.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cur-brain {{
-      0%, 18.0% {{ transform: translateX(0); opacity: 0; }}
-      18.5% {{ opacity: 1; }}
-      44.0% {{ transform: translateX(340px); opacity: 1; }}
-      44.5%, 100% {{ transform: translateX(340px); opacity: 0; }}
-    }}
-
-    .clip-misc-anim {{ animation: type-misc 10s forwards; }}
-    .cursor-misc-anim {{ animation: cur-misc 10s forwards; }}
-    @keyframes type-misc {{
-      0%, 44.0% {{ transform: scaleX(0); }}
-      70.0%, 100% {{ transform: scaleX(1); }}
-    }}
-    @keyframes cur-misc {{
-      0%, 44.0% {{ transform: translateX(0); opacity: 0; }}
-      44.5% {{ opacity: 1; }}
-      70.0% {{ transform: translateX(380px); opacity: 1; }}
-      70.5%, 100% {{ transform: translateX(380px); opacity: 0; }}
-    }}
-
-    /* Section and Category Headers Typewriter Keyframes */
-    .clip-hdr-anim {{ animation: type-header 10s forwards; }}
-    @keyframes type-header {{
-      0%, 18.0% {{ transform: scaleX(0); }}
-      45.0%, 100% {{ transform: scaleX(1); }}
-    }}
-{header_css_str}
-
-    /* Output Fades (Fastfetch, Bio, Waka, Skills) */
-    .output-fade {{
-      animation: output-fade-anim 10s forwards;
-    }}
-    @keyframes output-fade-anim {{
-      0%, 14.0% {{ opacity: 0; }}
-      35.0%, 100% {{ opacity: 1; }}
-    }}
-
-    /* Progress Bar Fills (One-Shot: 18-55%) */
-    .bar-bg {{ fill: {THEME['bar_bg']}; }}
-    .bar-fill {{
-      transform-box: fill-box;
-      transform-origin: left;
-      animation: fill-bar-anim 10s forwards;
-    }}
-    @keyframes fill-bar-anim {{
-      0%, 18.0% {{ transform: scaleX(0); }}
-      55.0%, 100% {{ transform: scaleX(1); }}
-    }}
-
-    /* WakaTime Bar Rows - Staggered Cascade Entrance (One-Shot: 20-70%) */
-    .waka-bar-row {{
-      animation: fade-row 10s forwards;
-    }}
-    @keyframes fade-row {{
-      0%, 20.0% {{ opacity: 0; transform: translateX(-10px); }}
-      70.0%, 100% {{ opacity: 1; transform: translateX(0); }}
-    }}
-    .waka-bar-row-1 {{ animation-delay: 0.1s; }}
-    .waka-bar-row-2 {{ animation-delay: 0.2s; }}
-    .waka-bar-row-3 {{ animation-delay: 0.3s; }}
-    .waka-bar-row-4 {{ animation-delay: 0.4s; }}
-    .waka-bar-row-5 {{ animation-delay: 0.5s; }}
-    .waka-bar-row-6 {{ animation-delay: 0.6s; }}
-    .waka-bar-row-7 {{ animation-delay: 0.7s; }}
-    .waka-bar-row-8 {{ animation-delay: 0.8s; }}
-    .waka-bar-row-9 {{ animation-delay: 0.9s; }}
-
-    /* Stat and Skill Content Items Smooth Typewriter Stencil */
-    .clip-stat-anim {{
-      animation: type-stat-clip 10s forwards;
-    }}
-    @keyframes type-stat-clip {{
-      0%, 20.0% {{ transform: scaleX(0); }}
-      55.0%, 100% {{ transform: scaleX(1); }}
-    }}
-
-    /* Dynamic Content Cursor Animations and Staggered Ripple Delays */
-{dynamic_stat_css}
-
-    /* Fastfetch Styles */
-    .ff-spec-label {{ fill: {THEME['fastfetch_spec_label']}; font-size: 11px; }}
-    .ff-spec-val   {{ fill: {THEME['fg']}; font-size: 11px; }}
-    .ff-course-hdr {{ fill: {THEME['fastfetch_course_hdr']}; font-weight: bold; font-size: 11px; }}
-    .ff-course-val {{ fill: {THEME['fg']}; font-size: 11px; }}
-
-    /* Bio Styles */
-    .bio-line   {{ fill: {THEME['bio_line']}; font-size: 12px; }}
-    .bio-accent {{ fill: {THEME['bio_accent']}; font-weight: bold; font-size: 12px; }}
-
-    /* WakaTime Styles */
-    .section-title {{ fill: {THEME['section_title']}; font-size: 14px; font-weight: bold; text-transform: uppercase; }}
-    .waka-lang-name {{ fill: {THEME['waka_lang_name']}; font-size: 11px; }}
-    .waka-lang-val  {{ fill: {THEME['fg']}; font-size: 11px; }}
-    .stat-item      {{ fill: {THEME['fg']}; font-size: 12px; }}
-    .stat-project   {{ fill: {THEME['stat_project']}; }}
-
-    /* Skills Styles */
-    .skills-hdr  {{ fill: {THEME['skills_hdr']}; font-size: 13px; font-weight: bold; text-transform: uppercase; }}
-    .skill-name  {{ fill: {THEME['fg']}; font-size: 12px; }}
-
-    /* Footer */
-    .footer-text {{ fill: {THEME['footer_text']}; font-size: 10px; }}
-    .footer-en-cours {{ fill: {THEME['footer_badge']}; font-size: 10px; font-weight: bold; }}
-
-    /* Reduced Motion Accessibility */
-    @media (prefers-reduced-motion: reduce) {{
-      * {{
-        animation: none !important;
-      }}
-      .output-fade, .waka-bar-row, .stat-item, .skill-entry, .info-line, .skills-hdr, .section-title {{
-        opacity: 1 !important;
-        transform: none !important;
-      }}
-      .clip-stencil, .bar-fill {{
-        transform: none !important;
-      }}
-      .content-cursor {{
-        display: none !important;
-      }}
-    }}
+    text {{ font-family: {MONO}; }}
+    .sub {{ fill: #A4A8B2; font-size: 11px; }}
+    .quote-text {{ font-family: {SERIF}; font-style: italic; fill: #DDDAD0; font-size: 11.5px; letter-spacing: 0.1px; }}
+    .quote-attr {{ font-family: {MONO}; fill: #848894; font-size: 9.5px; letter-spacing: 0.3px; }}
+    .hdr {{ fill: #767A85; font-size: 9.5px; font-weight: 600; letter-spacing: 1.4px; }}
+    .m-label {{ fill: #EAE8E1; font-size: 11px; }}
+    .m-label-sm {{ fill: #DCD9D0; font-size: 10.5px; }}
+    .m-sub {{ fill: #7E828D; font-size: 10.5px; }}
+    .m-num {{ fill: #B4B1A8; font-size: 11px; }}
+    .kpi {{ fill: #EAE8E1; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }}
+    .kpi-lbl {{ fill: #767A85; font-size: 9.5px; letter-spacing: 1px; }}
+{anim_css}
   </style>
 
-  <!-- Window Frame Background -->
-  <rect x="0.5" y="0.5" width="599" height="{total_height - 1}" rx="6" fill="{THEME['bg']}" stroke="{THEME['border']}" />
+  <rect x="0.5" y="0.5" width="{W - 1}" height="{total_h - 1}" fill="#0D0E10" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>
+{banner_svg}
 
-  <!-- Window Header -->
-  <path d="M0.5 6.5A6 6 0 0 1 6.5 0.5H593.5A6 6 0 0 1 599.5 6.5V30.5H0.5Z" fill="{THEME['header_bg']}" />
-  <line x1="0" y1="30.5" x2="600" y2="30.5" stroke="{THEME['border']}" />
+  <path d="{wm_path}" fill="#EAE8E1" shape-rendering="crispEdges"/>
+  <text x="28" y="70" class="sub">{html.escape(subtitle)}</text>
 
-  <!-- macOS Window Controls (Commented out: Uncomment to restore)
-  <circle cx="21" cy="15.5" r="5" fill="{THEME['dot_red']}" />
-  <circle cx="37" cy="15.5" r="5" fill="{THEME['dot_yellow']}" />
-  <circle cx="53" cy="15.5" r="5" fill="{THEME['dot_green']}" />
-  -->
+  <line x1="28" y1="90" x2="28" y2="128" stroke="#4D525E" stroke-width="1.5" shape-rendering="crispEdges"/>
+  <text x="38" y="104" class="quote-text">{html.escape(quote_l1)}</text>
+  <text x="44" y="122" class="quote-attr">{html.escape(quote_l2)}</text>
 
-  <!-- Linux Terminal Tab and Window Header (Kitty / Sway Rice) -->
-  <g id="window-header-linux">
-    <!-- Active Tab -->
-    <rect x="12" y="4" width="125" height="26.5" rx="4" fill="{THEME['tab_bg']}" />
-    <line x1="12" y1="30.5" x2="137" y2="30.5" stroke="{THEME['tab_accent']}" stroke-width="2" />
-    <text x="20" y="20" fill="{THEME['tab_accent']}" font-size="11" font-weight="bold">&gt;_</text>
-    <text x="38" y="20" fill="{THEME['fg']}" font-size="11" font-weight="bold">1: zsh (~)</text>
-    <!-- New Tab (+) -->
-    <text x="148" y="20" fill="{THEME['fg_subtle']}" font-size="13">+</text>
-    <!-- Centered Host/Session Title -->
-    <text x="310" y="20" text-anchor="middle" fill="{THEME['fg_muted']}" font-size="11">aldrin@frtzhahn: ~</text>
-    <!-- Obsidian-style Window Controls (slots: 500-532, 532-564, 564-596) -->
-    <g id="window-controls-obsidian">
-      <!-- Minimize: centered at x=516, y=15.5 -->
-      <line x1="511" y1="15.5" x2="521" y2="15.5" stroke="{THEME['fg_subtle']}" stroke-width="1.2" stroke-linecap="round" />
-      <!-- Maximize: centered at x=548, y=15.5 -->
-      <rect x="543" y="10.5" width="10" height="10" rx="1.5" fill="none" stroke="{THEME['fg_subtle']}" stroke-width="1.2" />
-      <!-- Close: centered at x=580, y=15.5 -->
-      <path d="M575.5 11 L584.5 20 M584.5 11 L575.5 20" stroke="{THEME['fg_subtle']}" stroke-width="1.2" stroke-linecap="round" />
-    </g>
-  </g>
+  <line x1="0" y1="{ART_H + 0.5}" x2="{W}" y2="{ART_H + 0.5}" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="332.5" y1="{ART_H}" x2="332.5" y2="{total_h}" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="590.5" y1="{ART_H}" x2="590.5" y2="{total_h}" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
 
-  <!-- ==================== 1. FASTFETCH ==================== -->
-  <g id="fastfetch-section">
-    <g id="fastfetch-prompt-line">
-      <text x="20" y="{y_fastfetch_prompt}" xml:space="preserve"><tspan class="prompt-host">aldrin@frtzhahn</tspan><tspan class="prompt-colon">:</tspan><tspan class="prompt-dir">~</tspan><tspan class="prompt-char">$ </tspan></text>
-      <g clip-path="url(#clip-fastfetch)">
-        <text x="180" y="{y_fastfetch_prompt}" class="cmd-text">fastfetch</text>
-      </g>
-      <g class="cursor-fastfetch-anim">
-        <text x="256" y="{y_fastfetch_prompt}" class="cmd-cursor" dy="-2">_</text>
-      </g>
-    </g>
+  <text x="24" y="{deck_top}" class="hdr">LANGUAGES FOR 7 DAYS</text>
+{"".join(lang_rows)}
 
-    <g class="output-fade">
-      <!-- Mocha Avatar -->
-      <g id="fastfetch-avatar">
-        {mocha_mascot_svg}
-      </g>
+  <text x="354" y="{y2_stats}" class="hdr">GITHUB STATS</text>
+  <text x="354" y="{y2_stats + 40}" class="kpi">{pr_pct}%</text>
+  <text x="354" y="{y2_stats + 56}" class="kpi-lbl">PR MERGED</text>
+  <text x="438" y="{y2_stats + 40}" class="kpi">{issue_pct}%</text>
+  <text x="438" y="{y2_stats + 56}" class="kpi-lbl">ISSUES</text>
+  <text x="514" y="{y2_stats + 40}" class="kpi">{streak_days}d</text>
+  <text x="514" y="{y2_stats + 56}" class="kpi-lbl">STREAK</text>
 
-      <!-- System Specs -->
-      <g id="fastfetch-specs">
-        <!-- pull_requests -->
-        <text x="160" y="{y_fastfetch_block + 18}" class="ff-spec-label">pull_requests</text>
-        <rect x="255" y="{y_fastfetch_block + 10}" width="190" height="8" rx="4" class="bar-bg" />
-        <rect x="255" y="{y_fastfetch_block + 10}" width="{pr_bar_w}" height="8" rx="4" fill="{THEME['pr_bar']}" class="bar-fill" />
-        <text x="570" y="{y_fastfetch_block + 18}" text-anchor="end" class="ff-spec-val">{pr_str}</text>
+  <line x1="354" y1="{y2_metrics_hdr - 20}.5" x2="568" y2="{y2_metrics_hdr - 20}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="354" y="{y2_metrics_hdr}" class="hdr">CODING METRICS</text>
+  <text x="354" y="{y2_metrics_hdr + 26}" class="m-sub">WEEKLY</text>
+  <text x="568" y="{y2_metrics_hdr + 26}" text-anchor="end" class="m-label">{html.escape(weekly_total)}</text>
+  <text x="354" y="{y2_metrics_hdr + 48}" class="m-sub">DAILY AVG</text>
+  <text x="568" y="{y2_metrics_hdr + 48}" text-anchor="end" class="m-label">{html.escape(daily_avg)}</text>
 
-        <!-- issues_solved -->
-        <text x="160" y="{y_fastfetch_block + 40}" class="ff-spec-label">issues_solved</text>
-        <rect x="255" y="{y_fastfetch_block + 32}" width="190" height="8" rx="4" class="bar-bg" />
-        <rect x="255" y="{y_fastfetch_block + 32}" width="{issue_bar_w}" height="8" rx="4" fill="{THEME['issue_bar']}" class="bar-fill" />
-        <text x="570" y="{y_fastfetch_block + 40}" text-anchor="end" class="ff-spec-val">{issue_str}</text>
+  <text x="612" y="{y3}" class="hdr">CURRENTLY WORKING ON</text>
+{chr(10).join(proj_svg_parts)}
 
-        <!-- commit_streak -->
-        <text x="160" y="{y_fastfetch_block + 62}" class="ff-spec-label">commit_streak</text>
-        <rect x="255" y="{y_fastfetch_block + 54}" width="190" height="8" rx="4" class="bar-bg" />
-        <rect x="255" y="{y_fastfetch_block + 54}" width="{streak_bar_w}" height="8" rx="4" fill="{THEME['streak_bar']}" class="bar-fill" />
-        <text x="570" y="{y_fastfetch_block + 62}" text-anchor="end" class="ff-spec-val">{streak_str}</text>
+  <line x1="612" y1="{y3_div1}.5" x2="816" y2="{y3_div1}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="612" y="{y3_ws_hdr}" class="hdr">MY WORKING SPACE</text>
+{ws_svg}
 
-        <line x1="160" y1="{y_fastfetch_block + 78}" x2="570" y2="{y_fastfetch_block + 78}" stroke="{THEME['border']}" stroke-dasharray="4,4" />
-
-        <!-- Brain and Misc -->
-        <g clip-path="url(#clip-brain)">
-          <text x="160" y="{y_fastfetch_block + 96}" xml:space="preserve"><tspan class="ff-course-hdr">BRAIN</tspan><tspan class="ff-course-val">: i5 6300U 2 cores 2 threads each 3.00 max GHz</tspan></text>
-        </g>
-        <line class="content-cursor cursor-brain-anim" x1="160" y1="{y_fastfetch_block + 96 - 10}" x2="160" y2="{y_fastfetch_block + 96 + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-
-        <g clip-path="url(#clip-misc)">
-          <text x="160" y="{y_fastfetch_block + 116}" xml:space="preserve"><tspan class="ff-course-hdr">MISC</tspan><tspan class="ff-course-val">: intel  HD graphics 520, Living Room - Not for Radio</tspan></text>
-        </g>
-        <line class="content-cursor cursor-misc-anim" x1="160" y1="{y_fastfetch_block + 116 - 10}" x2="160" y2="{y_fastfetch_block + 116 + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      </g>
-    </g>
-  </g>
-
-  <!-- ==================== 2. BIO ==================== -->
-  <g id="bio-section">
-    <g id="bio-prompt-line">
-      <text x="20" y="{y_bio_prompt}" xml:space="preserve"><tspan class="prompt-host">aldrin@frtzhahn</tspan><tspan class="prompt-colon">:</tspan><tspan class="prompt-dir">~</tspan><tspan class="prompt-char">$ </tspan></text>
-      <g clip-path="url(#clip-cat)">
-        <text x="180" y="{y_bio_prompt}" class="cmd-text">cat about_me.txt</text>
-      </g>
-      <g class="cursor-cat-anim">
-        <text x="315" y="{y_bio_prompt}" class="cmd-cursor" dy="-2">_</text>
-      </g>
-    </g>
-
-    <g class="output-fade">
-      <g clip-path="url(#clip-bio-1)">
-        <text x="20" y="{y_bio_1}" xml:space="preserve"><tspan class="bio-line">&gt; Hello, I'm </tspan><tspan class="bio-accent">Aldrin</tspan></text>
-      </g>
-      <line class="content-cursor cursor-bio1-anim" x1="20" y1="{y_bio_1 - 11}" x2="20" y2="{y_bio_1 + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-
-      <g clip-path="url(#clip-bio-2)">
-        <text x="20" y="{y_bio_2}" xml:space="preserve"><tspan class="bio-line">&gt; ComSci student at </tspan><tspan class="bio-accent">UCC</tspan></text>
-      </g>
-      <line class="content-cursor cursor-bio2-anim" x1="20" y1="{y_bio_2 - 11}" x2="20" y2="{y_bio_2 + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-
-      <g clip-path="url(#clip-bio-3)">
-        <text x="20" y="{y_bio_3}" xml:space="preserve"><tspan class="bio-line">&gt; Exploring new things everyday :3</tspan></text>
-      </g>
-      <line class="content-cursor cursor-bio3-anim" x1="20" y1="{y_bio_3 - 11}" x2="20" y2="{y_bio_3 + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-    </g>
-  </g>
-
-  <!-- ==================== 3. WAKATIME ==================== -->
-  <g id="wakatime-section">
-    <g id="wakatime-prompt-line">
-      <text x="20" y="{y_waka_prompt}" xml:space="preserve"><tspan class="prompt-host">aldrin@frtzhahn</tspan><tspan class="prompt-colon">:</tspan><tspan class="prompt-dir">~</tspan><tspan class="prompt-char">$ </tspan></text>
-      <g clip-path="url(#clip-htop)">
-        <text x="180" y="{y_waka_prompt}" class="cmd-text">htop --stats</text>
-      </g>
-      <g class="cursor-htop-anim">
-        <text x="281" y="{y_waka_prompt}" class="cmd-cursor" dy="-2">_</text>
-      </g>
-    </g>
-
-    <g class="output-fade">
-      <!-- Languages Section -->
-      <g clip-path="url(#clip-hdr-lang)">
-        <text x="20" y="{y_waka_block}" class="section-title">LANGUAGES I RECENTLY USED</text>
-      </g>
-      <line class="content-cursor cur-hdr-lang" x1="20" y1="{y_waka_block - 13}" x2="20" y2="{y_waka_block + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="20" y1="{y_waka_block + 6}" x2="580" y2="{y_waka_block + 6}" stroke="{THEME['divider']}" />
-      <!-- LANG_START -->
-{''.join(langs_svg_lines)}
-      <!-- LANG_END -->
-
-      <!-- Left Column: Active Editors, OS, Performance -->
-      <!-- Editors -->
-      <g clip-path="url(#clip-hdr-editors)">
-        <text x="20" y="{y_waka_lists_top}" class="section-title">MY CURRENT EDITORS</text>
-      </g>
-      <line class="content-cursor cur-hdr-editors" x1="20" y1="{y_waka_lists_top - 13}" x2="20" y2="{y_waka_lists_top + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="20" y1="{y_waka_lists_top + 6}" x2="280" y2="{y_waka_lists_top + 6}" stroke="{THEME['divider']}" />
-      <!-- EDITORS_START -->
-      {''.join(editors_svg)}
-      <!-- EDITORS_END -->
-
-      <!-- OS -->
-      <g clip-path="url(#clip-hdr-os)">
-        <text x="20" y="{y_os_header}" class="section-title">CURRENT WORKSPACES</text>
-      </g>
-      <line class="content-cursor cur-hdr-os" x1="20" y1="{y_os_header - 13}" x2="20" y2="{y_os_header + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="20" y1="{y_os_header + 6}" x2="280" y2="{y_os_header + 6}" stroke="{THEME['divider']}" />
-      <!-- OS_START -->
-      {''.join(os_svg)}
-      <!-- OS_END -->
-
-      <!-- Performance -->
-      <g clip-path="url(#clip-hdr-perf)">
-        <text x="20" y="{y_perf_header}" class="section-title">MY CODING METRICS</text>
-      </g>
-      <line class="content-cursor cur-hdr-perf" x1="20" y1="{y_perf_header - 13}" x2="20" y2="{y_perf_header + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="20" y1="{y_perf_header + 6}" x2="280" y2="{y_perf_header + 6}" stroke="{THEME['divider']}" />
-      {''.join(perf_svg)}
-
-      <!-- Right Column: Current Projects -->
-      <g clip-path="url(#clip-hdr-projects)">
-        <text x="310" y="{y_waka_lists_top}" class="section-title">THINGS I'M WORKING ON</text>
-      </g>
-      <line class="content-cursor cur-hdr-projects" x1="310" y1="{y_waka_lists_top - 13}" x2="310" y2="{y_waka_lists_top + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="310" y1="{y_waka_lists_top + 6}" x2="580" y2="{y_waka_lists_top + 6}" stroke="{THEME['divider']}" />
-      <!-- PROJECTS_START -->
-      {''.join(projects_svg)}
-      <!-- PROJECTS_END -->
-    </g>
-  </g>
-
-  <!-- ==================== 4. SKILLS ==================== -->
-  <g id="skills-section">
-    <g id="skills-prompt-line">
-      <text x="20" y="{y_skills_prompt}" xml:space="preserve"><tspan class="prompt-host">aldrin@frtzhahn</tspan><tspan class="prompt-colon">:</tspan><tspan class="prompt-dir">~</tspan><tspan class="prompt-char">$ </tspan></text>
-      <g clip-path="url(#clip-skills)">
-        <text x="180" y="{y_skills_prompt}" class="cmd-text">cat ~/skills.txt</text>
-      </g>
-      <g class="cursor-skills-anim">
-        <text x="315" y="{y_skills_prompt}" class="cmd-cursor" dy="-2">_</text>
-      </g>
-    </g>
-
-    <g class="output-fade">
-      <!-- Left Column Skills -->
-      <g clip-path="url(#clip-hdr-sk-os)">
-        <text x="20" y="{y_skills_top}" class="skills-hdr">PREFERRED WORKSPACES</text>
-      </g>
-      <line class="content-cursor cur-hdr-sk-os" x1="20" y1="{y_skills_top - 12}" x2="20" y2="{y_skills_top + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="20" y1="{y_skills_top + 6}" x2="280" y2="{y_skills_top + 6}" stroke="{THEME['divider']}" />
-      {''.join(sk_os_svg)}
-
-      <g clip-path="url(#clip-hdr-sk-ed)">
-        <text x="20" y="{y_sk_ed_header}" class="skills-hdr">WHERE I WRITE CODE</text>
-      </g>
-      <line class="content-cursor cur-hdr-sk-ed" x1="20" y1="{y_sk_ed_header - 12}" x2="20" y2="{y_sk_ed_header + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="20" y1="{y_sk_ed_header + 6}" x2="280" y2="{y_sk_ed_header + 6}" stroke="{THEME['divider']}" />
-      {''.join(sk_ed_svg)}
-
-      <!-- Right Column Skills -->
-      <g clip-path="url(#clip-hdr-sk-de)">
-        <text x="310" y="{y_skills_top}" class="skills-hdr">MY DESKTOP FLAVORS</text>
-      </g>
-      <line class="content-cursor cur-hdr-sk-de" x1="310" y1="{y_skills_top - 12}" x2="310" y2="{y_skills_top + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="310" y1="{y_skills_top + 6}" x2="580" y2="{y_skills_top + 6}" stroke="{THEME['divider']}" />
-      {''.join(sk_de_svg)}
-
-      <g clip-path="url(#clip-hdr-sk-lt)">
-        <text x="310" y="{y_sk_lt_header}" class="skills-hdr">MY TECHSTACK</text>
-      </g>
-      <line class="content-cursor cur-hdr-sk-lt" x1="310" y1="{y_sk_lt_header - 12}" x2="310" y2="{y_sk_lt_header + 2}" stroke="{THEME['content_cursor']}" stroke-width="1.8" />
-      <line x1="310" y1="{y_sk_lt_header + 6}" x2="580" y2="{y_sk_lt_header + 6}" stroke="{THEME['divider']}" />
-      {''.join(sk_lt_svg)}
-    </g>
-  </g>
-
-  <!-- ==================== 5. FOOTER ==================== -->
-  <g id="footer-section">
-    <text x="20" y="{y_final_prompt}" xml:space="preserve"><tspan class="prompt-host">aldrin@frtzhahn</tspan><tspan class="prompt-colon">:</tspan><tspan class="prompt-dir">~</tspan><tspan class="prompt-char">$ </tspan><tspan class="cmd-cursor" dy="-2">_</tspan></text>
-
-    <line x1="0" y1="{total_height - 28}" x2="600" y2="{total_height - 28}" stroke="{THEME['divider']}" />
-    <text x="20" y="{y_footer}" class="footer-text">LOGS: monitoring pid 1476</text>
-    <text x="580" y="{y_footer}" text-anchor="end" class="footer-en-cours">"STATUS: EN_COURS"</text>
-  </g>
+  <line x1="612" y1="{y3_div2}.5" x2="816" y2="{y3_div2}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="612" y="{y3_env_hdr}" class="hdr">ENVIRONMENT</text>
+{env_svg}
 </svg>
 """
-    return svg_out, total_height
 
-# ---------------------------------------------------------------------------
-# 4. Entrypoint & XML Validation
-# ---------------------------------------------------------------------------
-def main():
-    print("Fetching and building pure native profile SVG...")
-    stats = load_wakatime_stats()
-    skills = load_skills()
+    ET.fromstring(svg)
+    resolver.save_if_dirty()
+    return svg, total_h
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Generate animated native SVG GitHub profile widget.")
+    parser.add_argument("--theme", choices=["dev_room", "scenery"], default=None, help="Override banner_theme from theme.json")
+    parser.add_argument("--stats", default=None, help="Optional path to WakaTime stats JSON")
+    parser.add_argument("--output", default=os.path.join(REPO_ROOT, "profile.svg"), help="Output SVG path")
+    parser.add_argument("--no-fetch", action="store_true", help="Disable remote icon CDN lookup")
+    args = parser.parse_args(argv)
+
+    theme_name = load_theme_name(args.theme)
+    waka_stats = load_wakatime_stats(args.stats)
     gh_stats = fetch_github_stats()
-    print(f"GitHub Stats: PRs={gh_stats.get('pr_str')}, Issues={gh_stats.get('issue_str')}, Streak={gh_stats.get('streak_str')}")
 
-    svg_content, total_height = generate_native_profile_svg(stats, skills, gh_stats)
+    svg_markup, total_h = generate_profile_svg(
+        waka_stats=waka_stats,
+        gh_stats=gh_stats,
+        theme_name=theme_name,
+        allow_icon_fetch=not args.no_fetch,
+    )
 
-    # Validate XML syntax before writing
-    try:
-        ET.fromstring(svg_content)
-        print("XML Syntax Validation: PASSED (Well-formed SVG)")
-    except ET.ParseError as e:
-        print(f"Error: Generated SVG is not well-formed XML: {e}", file=sys.stderr)
-        sys.exit(1)
+    with open(args.output, "w", encoding="utf-8") as f:
+        f.write(svg_markup)
+    print(f"Generated {args.output} (theme={theme_name}, size={len(svg_markup):,} bytes, height={total_h}px)")
 
-    with open('profile.svg', 'w', encoding='utf-8') as f:
-        f.write(svg_content)
 
-    num_langs = len(stats.get('languages', []))
-    num_editors = len(stats.get('editors', []))
-    num_projects = len(stats.get('projects', []))
-    print(f"Successfully generated profile.svg:")
-    print(f"  - Height: {total_height}px")
-    print(f"  - Languages: {num_langs}")
-    print(f"  - Editors: {num_editors}")
-    print(f"  - Projects: {num_projects}")
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
