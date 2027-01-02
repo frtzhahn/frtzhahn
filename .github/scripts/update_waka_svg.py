@@ -2001,7 +2001,7 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
 
     # Column 2 (x=354..568): GITHUB STATS + CODING METRICS
     y2_stats = deck_top
-    y2_metrics_hdr = deck_top + 96
+    y2_metrics_hdr = deck_top + 104
     y2_bottom = y2_metrics_hdr + 62
 
     # Column 3 (x=612..816): MY WORKING SPACE (single-column) + ENVIRONMENT
@@ -2055,7 +2055,7 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
     .m-sub {{ fill: #7E828D; font-size: 10.5px; }}
     .m-num {{ fill: #B4B1A8; font-size: 11px; }}
     .kpi {{ fill: #EAE8E1; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }}
-    .kpi-lbl {{ fill: #767A85; font-size: 9.5px; letter-spacing: 1px; }}
+    .kpi-lbl {{ fill: #767A85; font-size: 8px; letter-spacing: 0.65px; }}
 {anim_css}
   </style>
 
@@ -2075,12 +2075,15 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
   <rect x="288" y="{y1_proj_hdr + 6}" width="28" height="{max(1, y1_bottom - y1_proj_hdr)}" fill="url(#fade-right-dark)"/>
 
   <text x="354" y="{y2_stats}" class="hdr">GITHUB STATS</text>
-  <text x="354" y="{y2_stats + 40}" class="kpi">{pr_pct}%</text>
-  <text x="354" y="{y2_stats + 56}" class="kpi-lbl">PR MERGED</text>
-  <text x="438" y="{y2_stats + 40}" class="kpi">{issue_pct}%</text>
-  <text x="438" y="{y2_stats + 56}" class="kpi-lbl">ISSUES</text>
-  <text x="514" y="{y2_stats + 40}" class="kpi">{streak_days}d</text>
-  <text x="514" y="{y2_stats + 56}" class="kpi-lbl">STREAK</text>
+  <text x="354" y="{y2_stats + 38}" class="kpi">{pr_pct}%</text>
+  <text x="354" y="{y2_stats + 53}" class="kpi-lbl">PULL REQUESTS</text>
+  <text x="354" y="{y2_stats + 64}" class="kpi-lbl">MERGED</text>
+  <text x="446" y="{y2_stats + 38}" class="kpi">{issue_pct}%</text>
+  <text x="446" y="{y2_stats + 53}" class="kpi-lbl">CLOSED</text>
+  <text x="446" y="{y2_stats + 64}" class="kpi-lbl">ISSUES</text>
+  <text x="518" y="{y2_stats + 38}" class="kpi">{streak_days}d</text>
+  <text x="518" y="{y2_stats + 53}" class="kpi-lbl">COMMIT</text>
+  <text x="518" y="{y2_stats + 64}" class="kpi-lbl">STREAK</text>
 
   <line x1="354" y1="{y2_metrics_hdr - 20}.5" x2="568" y2="{y2_metrics_hdr - 20}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
   <text x="354" y="{y2_metrics_hdr}" class="hdr">CODING METRICS</text>
