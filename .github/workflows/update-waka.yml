@@ -29,7 +29,7 @@ jobs:
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git diff profile.svg
-          git add profile.svg
+          git diff --stat profile.svg .github/scripts/icon_cache.json .github/scripts/github_stats.json
+          git add profile.svg .github/scripts/icon_cache.json .github/scripts/github_stats.json
           git commit -m "docs: dynamic wakatime stats dashboard update [skip ci]" || exit 0
           git push
