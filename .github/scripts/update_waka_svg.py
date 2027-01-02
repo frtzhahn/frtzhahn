@@ -4,7 +4,7 @@ update_waka_svg.py
 Generates the Pure Native animated SVG GitHub profile widget (profile.svg).
 
 Features:
-  - Switchable pixel-art banner themes controlled by .github/scripts/theme.json:
+  - Switchable banner themes controlled by .github/scripts/theme.json:
       * "dev_room": Cozy animated dev room with orbiting Sun & upright Crescent Moon,
         sun-tracking window light beams, Mocha & Latte plushies, attachable warm
         under-shelf work lamp, gunmetal PC tower with CachyOS decal & fast-forwarded
@@ -12,14 +12,20 @@ Features:
         back-view dev with 2-beat realistic coffee sip, and orange tabby window routine.
       * "scenery": Standalone mountain, pine grove, hilltop cabin, and reflective lake
         banner driven by the same smooth 20s rotating-clock Sun & Moon loop.
-  - Pure native SVG + CSS @keyframes (zero <foreignObject>, zero JS, WebKit-safe).
+      * "sugarcubs_chick": 10s 30fps 2x Retina animated WebP banner (01:35-01:45)
+        stacked above the pure-SVG telemetry deck (profile_stats.svg).
+      * "sugarcubs_cozy": 10s 30fps 2x Retina animated WebP banner (03:05-03:15)
+        stacked above the pure-SVG telemetry deck (profile_stats.svg).
+  - Pure native SVG + CSS @keyframes (zero <foreignObject>, zero JS, iOS WebKit hardened).
   - 3-tier resilient icon resolver:
       1. Local .github/scripts/icon_cache.json (auto-brightened for #0D0E10)
       2. Automatic CDN fetch (Simple Icons) on cache miss during CI, auto-brightened
          when dark and persisted back to icon_cache.json
       3. Built-in monochrome fallback icon (</>)
-  - Dynamic vertical height responsiveness driven strictly by live WakaTime telemetry
-    and GitHub GraphQL stats (no recycled static OS lists).
+  - Rebalanced cross-OS responsive telemetry deck:
+      * Col 1: LANGUAGES FOR 7 DAYS + CURRENTLY WORKING ON (multi-line wrap + smooth fadeout)
+      * Col 2: GITHUB STATS + CODING METRICS
+      * Col 3: MY WORKING SPACE (single-column collision-proof list) + live WakaTime ENVIRONMENT
 """
 
 import argparse
@@ -42,6 +48,13 @@ THEME_CONFIG_PATH = os.path.join(SCRIPT_DIR, "theme.json")
 ICON_CACHE_PATH = os.path.join(SCRIPT_DIR, "icon_cache.json")
 SKILLS_PATH = os.path.join(SCRIPT_DIR, "skills.json")
 GH_STATS_CACHE_PATH = os.path.join(SCRIPT_DIR, "github_stats.json")
+README_PATH = os.path.join(REPO_ROOT, "README.md")
+
+WEBP_THEMES = {
+    "sugarcubs_chick": "./.github/assets/sugarcubs_chick.webp",
+    "sugarcubs_cozy": "./.github/assets/sugarcubs_cozy.webp",
+}
+ALL_THEMES = ("dev_room", "scenery", "sugarcubs_chick", "sugarcubs_cozy")
 
 # Fallback snapshot seeded from the latest live WakaTime run (used only when stats.json
 # is absent during local runs; GitHub Actions always provides a fresh stats.json).
@@ -232,6 +245,7 @@ ICON_ALIASES = {
     "yml": "yaml",
     "md": "markdown",
     "tex": "latex",
+    "jupyter notebook": "jupyter",
 }
 
 SIMPLE_ICONS_SLUGS = {
@@ -285,6 +299,7 @@ SIMPLE_ICONS_SLUGS = {
     "cmake": "cmake",
     "makefile": "gnu",
     "make": "gnu",
+    "jupyter": "jupyter",
 }
 
 
@@ -427,7 +442,7 @@ def load_theme_name(cli_override=None):
         try:
             cfg = json.load(open(THEME_CONFIG_PATH, "r", encoding="utf-8"))
             name = str(cfg.get("banner_theme", "dev_room")).strip().lower()
-            if name in ("dev_room", "scenery"):
+            if name in ALL_THEMES:
                 return name
             print(f"Warning: unknown banner_theme '{name}' in theme.json; defaulting to dev_room", file=sys.stderr)
         except Exception as e:
@@ -1320,9 +1335,11 @@ def build_dev_room_banner():
     @keyframes drift-c { 0% { transform: translateX(-44px); } 100% { transform: translateX(88px); } }
     @keyframes cf-day  { 0%, 52% { opacity: 0.78; } 64%, 88% { opacity: 0.22; } 100% { opacity: 0.78; } }
 
-    .stars-a { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) infinite; }
-    .stars-b { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) 1.2s infinite; }
-    @keyframes twk { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(0.45); } }
+    .stars-a { animation: sk-nigh 20s linear infinite; }
+    .stars-b { animation: sk-nigh 20s linear infinite; }
+    .twk-a   { animation: twk-op 2.4s steps(2) infinite; }
+    .twk-b   { animation: twk-op 2.4s steps(2) 1.2s infinite; }
+    @keyframes twk-op { 0%, 100% { opacity: 1; } 50% { opacity: 0.42; } }
     .city-lights { animation: city-on 20s linear infinite; }
     @keyframes city-on { 0%, 46% { opacity: 0; } 56%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
 
@@ -1459,8 +1476,8 @@ def build_dev_room_banner():
         {build_sky_bands_svg(wx_px, wy_px, ww_px, wh_px, ["#090E20", "#111B36", "#1A294C", "#243761"])}
       </g>
 
-      <g class="stars-a">{stars_a.to_svg_paths(S)}</g>
-      <g class="stars-b">{stars_b.to_svg_paths(S)}</g>
+      <g class="stars-a"><g class="twk-a">{stars_a.to_svg_paths(S)}</g></g>
+      <g class="stars-b"><g class="twk-b">{stars_b.to_svg_paths(S)}</g></g>
 
       <g transform="translate({pivot_x}, {pivot_y})">
         <g id="celestial-wheel">
@@ -1722,9 +1739,11 @@ def build_scenery_banner():
     .sc-clouds { animation: sc-drift 26s linear infinite, sc-cf 20s linear infinite; }
     @keyframes sc-drift { 0% { transform: translateX(-56px); } 100% { transform: translateX(96px); } }
     @keyframes sc-cf    { 0%, 52% { opacity: 0.78; } 64%, 88% { opacity: 0.20; } 100% { opacity: 0.78; } }
-    .stars-a { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) infinite; }
-    .stars-b { animation: sk-nigh 20s linear infinite, twk 2.4s steps(2) 1.2s infinite; }
-    @keyframes twk { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(0.45); } }
+    .stars-a { animation: sk-nigh 20s linear infinite; }
+    .stars-b { animation: sk-nigh 20s linear infinite; }
+    .twk-a   { animation: twk-op 2.4s steps(2) infinite; }
+    .twk-b   { animation: twk-op 2.4s steps(2) 1.2s infinite; }
+    @keyframes twk-op { 0%, 100% { opacity: 1; } 50% { opacity: 0.42; } }
     .cabin-lit { animation: cab-on 20s linear infinite; }
     @keyframes cab-on { 0%, 46% { opacity: 0; } 56%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
     .shimmer { animation: shim 3.2s steps(3) infinite; opacity: 0.22; }
@@ -1758,8 +1777,8 @@ def build_scenery_banner():
       {build_sky_bands_svg(220, 136, 620, 52, ["#1A294A", "#111B36", "#0A1024"])}
     </g>
 
-    <g class="stars-a">{stars_a.to_svg_paths(S)}</g>
-    <g class="stars-b">{stars_b.to_svg_paths(S)}</g>
+    <g class="stars-a"><g class="twk-a">{stars_a.to_svg_paths(S)}</g></g>
+    <g class="stars-b"><g class="twk-b">{stars_b.to_svg_paths(S)}</g></g>
 
     <g clip-path="url(#sky-clip)">
       <g transform="translate({pivot_x}, {pivot_y})">
@@ -1795,80 +1814,99 @@ def build_scenery_banner():
 
 
 # ---------------------------------------------------------------------------
-# Responsive Col 3 Helpers (Smart Wrapping + 2-Col Packing Without Overlap)
+# Responsive Telemetry Deck Helpers (Cross-OS / Apple WebKit Safe)
 # ---------------------------------------------------------------------------
-def wrap_project_lines(projects, max_chars=29):
-    if not projects:
+def wrap_projects_col1(projects, max_chars=40):
+    """
+    Wraps project names cleanly across lines inside Col 1 (284px inner width).
+    Long single project names receive their own full row and are smoothly clipped
+    by the right-edge #0D0E10 SVG fadeout scrim rather than hard-truncated with '...'.
+    """
+    clean = [str(p).strip() for p in (projects or []) if str(p).strip()]
+    if not clean:
         return ["—"]
     lines = []
     cur = ""
-    for proj in projects:
-        p = str(proj).strip()
-        if not p:
-            continue
+    for p in clean:
         sep = " · " if cur else ""
         if cur and len(cur) + len(sep) + len(p) > max_chars:
             lines.append(cur)
-            cur = truncate_label(p, max_chars)
+            cur = p
         else:
-            cur = f"{cur}{sep}{p}" if cur else truncate_label(p, max_chars)
+            cur = f"{cur}{sep}{p}" if cur else p
     if cur:
         lines.append(cur)
     return lines or ["—"]
 
 
-def layout_icon_grid(items, resolver, start_x, start_y, col_w=104, row_h=22, short_limit=12, full_limit=26):
+def layout_single_column(items, resolver, start_x, start_y, row_h=22):
+    """Single-column vertical icon list in exact usage order — zero cross-OS collisions."""
+    clean = [str(x).strip() for x in (items or []) if str(x).strip()]
+    if not clean:
+        return f'      <text x="{start_x}" y="{start_y}" class="m-sub">—</text>', start_y + row_h
+    parts = []
+    cur_y = start_y
+    for name in clean:
+        ic = resolver.resolve(name)
+        parts.append(
+            f'\n      <image href="{ic}" x="{start_x}" y="{cur_y - 11}" width="13" height="13"/>'
+            f'\n      <text x="{start_x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(name)}</text>'
+        )
+        cur_y += row_h
+    return "".join(parts), cur_y
+
+
+def layout_env_safe(items, resolver, start_x, start_y, col_w=104, row_h=22, max_short_chars=10):
     """
-    Packs short labels (<= 12 chars) into 2 columns per row and automatically gives
-    wider labels (e.g. 'Antigravity CLI', 'Visual Studio Code') a full row so columns
-    never collide, expanding vertical height cleanly downward.
+    Apple-safe ENVIRONMENT layout:
+      - Short OS names (<= 10 chars) pair cleanly in 2 columns with generous margin on SF Mono/Menlo.
+      - Any longer OS name (> 10 chars) drops cleanly to its own full row after paired rows.
     """
-    if not items:
+    clean = [str(x).strip() for x in (items or []) if str(x).strip()]
+    if not clean:
         return f'      <text x="{start_x}" y="{start_y}" class="m-sub">—</text>', start_y + row_h
 
-    svg_parts = []
+    short_items = [x for x in clean if len(x) <= max_short_chars]
+    long_items = [x for x in clean if len(x) > max_short_chars]
+
+    parts = []
     cur_y = start_y
-    col_slot = 0
-    for raw_name in items:
-        name = str(raw_name).strip()
-        if not name:
-            continue
-        is_wide = len(name) > short_limit
-        if is_wide and col_slot == 1:
-            cur_y += row_h
-            col_slot = 0
-
-        x = start_x + (col_slot * col_w)
-        label = truncate_label(name, full_limit if is_wide else short_limit)
-        ic = resolver.resolve(name)
-        svg_parts.append(
-            f'\n      <image href="{ic}" x="{x}" y="{cur_y - 11}" width="13" height="13"/>'
-            f'\n      <text x="{x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(label)}</text>'
+    for idx in range(0, len(short_items), 2):
+        a = short_items[idx]
+        ic_a = resolver.resolve(a)
+        parts.append(
+            f'\n      <image href="{ic_a}" x="{start_x}" y="{cur_y - 11}" width="13" height="13"/>'
+            f'\n      <text x="{start_x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(a)}</text>'
         )
-
-        if is_wide:
-            cur_y += row_h
-            col_slot = 0
-        else:
-            if col_slot == 0:
-                col_slot = 1
-            else:
-                col_slot = 0
-                cur_y += row_h
-
-    if col_slot == 1:
+        if idx + 1 < len(short_items):
+            b = short_items[idx + 1]
+            ic_b = resolver.resolve(b)
+            parts.append(
+                f'\n      <image href="{ic_b}" x="{start_x + col_w}" y="{cur_y - 11}" width="13" height="13"/>'
+                f'\n      <text x="{start_x + col_w + 18}" y="{cur_y}" class="m-label-sm">{html.escape(b)}</text>'
+            )
         cur_y += row_h
 
-    return "".join(svg_parts), cur_y
+    for name in long_items:
+        ic = resolver.resolve(name)
+        parts.append(
+            f'\n      <image href="{ic}" x="{start_x}" y="{cur_y - 11}" width="13" height="13"/>'
+            f'\n      <text x="{start_x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(name)}</text>'
+        )
+        cur_y += row_h
+
+    return "".join(parts), cur_y
 
 
 # ---------------------------------------------------------------------------
-# Full Profile Widget Assembler
+# Full Profile Widget / Standalone Deck Assembler
 # ---------------------------------------------------------------------------
 def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon_fetch=True):
     resolver = IconResolver(allow_fetch=allow_icon_fetch)
 
-    W, ART_H = 840, 188
+    is_deck_only = theme_name in WEBP_THEMES
+    W = 840
+    ART_H = 0 if is_deck_only else 188
     MONO = "ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
     SERIF = "Georgia, 'Times New Roman', serif"
 
@@ -1905,7 +1943,7 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
         (p.get("name") if isinstance(p, dict) else str(p)).strip()
         for p in (waka_stats.get("projects", []) or [])
     ]
-    projects = [p for p in projects if p][:6]
+    projects = [p for p in projects if p][:8]
 
     weekly_raw = waka_stats.get("human_readable_total_including_other_language", "0 secs")
     daily_raw = waka_stats.get("human_readable_daily_average_including_other_language", "0 secs")
@@ -1916,22 +1954,21 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
     issue_pct = int(round(float(gh_stats.get("issue_pct", 100.0))))
     streak_days = int(gh_stats.get("streak_days", 19))
 
-    if theme_name == "scenery":
-        banner_svg, extra_defs, anim_css = build_scenery_banner()
-    else:
-        banner_svg, extra_defs, anim_css = build_dev_room_banner()
+    banner_svg, extra_defs, anim_css = "", "", ""
+    if not is_deck_only:
+        if theme_name == "scenery":
+            banner_svg, extra_defs, anim_css = build_scenery_banner()
+        else:
+            banner_svg, extra_defs, anim_css = build_dev_room_banner()
 
-    wm_path = bitmap_wordmark_path(handle, 28, 30, scale=3, letter_gap=1)
-
-    # ---------------- Dynamic Bottom Telemetry Deck ----------------
+    # ---------------- Rebalanced Dynamic Telemetry Deck ----------------
     deck_top = ART_H + 26
 
-    # Column 1: LANGUAGES FOR 7 DAYS
+    # Column 1 (x=24..308): LANGUAGES FOR 7 DAYS + CURRENTLY WORKING ON
     lang_rows = []
     y1 = deck_top + 26
     for lname, lpct in languages:
         ic = resolver.resolve(lname)
-        disp_name = truncate_label(lname, 12)
         blocks = 20
         filled = max(1, min(blocks, int(round(blocks * (lpct / 100.0))))) if lpct > 0 else 0
         segs = []
@@ -1946,38 +1983,66 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
             )
         lang_rows.append(
             f'\n      <image href="{ic}" x="24" y="{y1 - 11}" width="14" height="14"/>'
-            f'\n      <text x="45" y="{y1}" class="m-label">{html.escape(disp_name)}</text>'
+            f'\n      <g clip-path="url(#clip-lang-name)"><text x="45" y="{y1}" class="m-label">{html.escape(lname)}</text></g>'
             f'\n      {"".join(segs)}'
             f'\n      <text x="308" y="{y1}" text-anchor="end" class="m-num">{lpct:.1f}%</text>'
         )
         y1 += 26
 
-    # Column 2: GITHUB STATS + CODING METRICS
+    y1_div = y1 + 4
+    y1_proj_hdr = y1_div + 20
+    proj_lines = wrap_projects_col1(projects, max_chars=40)
+    proj_svg_parts = []
+    y1_proj_cur = y1_proj_hdr + 22
+    for pline in proj_lines:
+        proj_svg_parts.append(f'    <text x="24" y="{y1_proj_cur}" class="m-label">{html.escape(pline)}</text>')
+        y1_proj_cur += 19
+    y1_bottom = y1_proj_cur + 4
+
+    # Column 2 (x=354..568): GITHUB STATS + CODING METRICS
     y2_stats = deck_top
     y2_metrics_hdr = deck_top + 96
     y2_bottom = y2_metrics_hdr + 62
 
-    # Column 3: CURRENTLY WORKING ON + MY WORKING SPACE + ENVIRONMENT
-    y3 = deck_top
-    proj_lines = wrap_project_lines(projects, max_chars=29)
-    proj_svg_parts = []
-    y3_proj_cur = y3 + 22
-    for pline in proj_lines:
-        proj_svg_parts.append(f'  <text x="612" y="{y3_proj_cur}" class="m-label">{html.escape(pline)}</text>')
-        y3_proj_cur += 18
-    y3_div1 = y3_proj_cur - 2
-    y3_ws_hdr = y3_div1 + 20
-    ws_svg, y3_after_ed = layout_icon_grid(editors, resolver, start_x=612, start_y=y3_ws_hdr + 18)
+    # Column 3 (x=612..816): MY WORKING SPACE (single-column) + ENVIRONMENT
+    y3_ws_hdr = deck_top
+    ws_svg, y3_after_ed = layout_single_column(editors, resolver, start_x=612, start_y=y3_ws_hdr + 22, row_h=22)
 
-    y3_div2 = y3_after_ed + 4
-    y3_env_hdr = y3_div2 + 20
-    env_svg, y3_bottom = layout_icon_grid(os_list, resolver, start_x=612, start_y=y3_env_hdr + 18)
+    y3_div = y3_after_ed + 4
+    y3_env_hdr = y3_div + 20
+    env_svg, y3_bottom = layout_env_safe(os_list, resolver, start_x=612, start_y=y3_env_hdr + 20, col_w=104, row_h=22)
 
-    total_h = max(y1 + 14, y2_bottom + 14, y3_bottom + 12)
+    total_h = max(y1_bottom + 10, y2_bottom + 14, y3_bottom + 12)
+
+    fade_defs = f"""
+    <clipPath id="clip-lang-name"><rect x="45" y="{ART_H}" width="82" height="{total_h - ART_H}"/></clipPath>
+    <clipPath id="clip-col1-proj"><rect x="24" y="{y1_proj_hdr}" width="290" height="{max(20, total_h - y1_proj_hdr)}"/></clipPath>
+    <clipPath id="clip-col3-ws"><rect x="612" y="{ART_H}" width="208" height="{total_h - ART_H}"/></clipPath>
+    <linearGradient id="fade-right-dark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D0E10" stop-opacity="0"/>
+      <stop offset="70%" stop-color="#0D0E10" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#0D0E10" stop-opacity="1"/>
+    </linearGradient>"""
+
+    header_block = ""
+    top_divider = ""
+    if not is_deck_only:
+        wm_path = bitmap_wordmark_path(handle, 28, 30, scale=3, letter_gap=1)
+        header_block = f"""
+{banner_svg}
+
+  <path d="{wm_path}" fill="#EAE8E1" shape-rendering="crispEdges"/>
+  <text x="28" y="70" class="sub">{html.escape(subtitle)}</text>
+
+  <line x1="28" y1="90" x2="28" y2="128" stroke="#4D525E" stroke-width="1.5" shape-rendering="crispEdges"/>
+  <text x="38" y="104" class="quote-text">{html.escape(quote_l1)}</text>
+  <text x="44" y="122" class="quote-attr">{html.escape(quote_l2)}</text>"""
+        top_divider = f'\n  <line x1="0" y1="{ART_H + 0.5}" x2="{W}" y2="{ART_H + 0.5}" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>'
 
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{total_h}" viewBox="0 0 {W} {total_h}">
   <defs>
 {extra_defs}
+{fade_defs}
   </defs>
   <style>
     text {{ font-family: {MONO}; }}
@@ -1994,22 +2059,20 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
 {anim_css}
   </style>
 
-  <rect x="0.5" y="0.5" width="{W - 1}" height="{total_h - 1}" fill="#0D0E10" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>
-{banner_svg}
-
-  <path d="{wm_path}" fill="#EAE8E1" shape-rendering="crispEdges"/>
-  <text x="28" y="70" class="sub">{html.escape(subtitle)}</text>
-
-  <line x1="28" y1="90" x2="28" y2="128" stroke="#4D525E" stroke-width="1.5" shape-rendering="crispEdges"/>
-  <text x="38" y="104" class="quote-text">{html.escape(quote_l1)}</text>
-  <text x="44" y="122" class="quote-attr">{html.escape(quote_l2)}</text>
-
-  <line x1="0" y1="{ART_H + 0.5}" x2="{W}" y2="{ART_H + 0.5}" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>
+  <rect x="0.5" y="0.5" width="{W - 1}" height="{total_h - 1}" fill="#0D0E10" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>{header_block}{top_divider}
   <line x1="332.5" y1="{ART_H}" x2="332.5" y2="{total_h}" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
   <line x1="590.5" y1="{ART_H}" x2="590.5" y2="{total_h}" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
 
   <text x="24" y="{deck_top}" class="hdr">LANGUAGES FOR 7 DAYS</text>
 {"".join(lang_rows)}
+  <rect x="115" y="{deck_top + 10}" width="13" height="{max(1, y1 - deck_top)}" fill="url(#fade-right-dark)"/>
+
+  <line x1="24" y1="{y1_div}.5" x2="308" y2="{y1_div}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="24" y="{y1_proj_hdr}" class="hdr">CURRENTLY WORKING ON</text>
+  <g clip-path="url(#clip-col1-proj)">
+{chr(10).join(proj_svg_parts)}
+  </g>
+  <rect x="288" y="{y1_proj_hdr + 6}" width="28" height="{max(1, y1_bottom - y1_proj_hdr)}" fill="url(#fade-right-dark)"/>
 
   <text x="354" y="{y2_stats}" class="hdr">GITHUB STATS</text>
   <text x="354" y="{y2_stats + 40}" class="kpi">{pr_pct}%</text>
@@ -2026,16 +2089,18 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
   <text x="354" y="{y2_metrics_hdr + 48}" class="m-sub">DAILY AVG</text>
   <text x="568" y="{y2_metrics_hdr + 48}" text-anchor="end" class="m-label">{html.escape(daily_avg)}</text>
 
-  <text x="612" y="{y3}" class="hdr">CURRENTLY WORKING ON</text>
-{chr(10).join(proj_svg_parts)}
-
-  <line x1="612" y1="{y3_div1}.5" x2="816" y2="{y3_div1}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
   <text x="612" y="{y3_ws_hdr}" class="hdr">MY WORKING SPACE</text>
+  <g clip-path="url(#clip-col3-ws)">
 {ws_svg}
+  </g>
+  <rect x="798" y="{y3_ws_hdr + 6}" width="22" height="{max(1, y3_after_ed - y3_ws_hdr)}" fill="url(#fade-right-dark)"/>
 
-  <line x1="612" y1="{y3_div2}.5" x2="816" y2="{y3_div2}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="612" y1="{y3_div}.5" x2="816" y2="{y3_div}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
   <text x="612" y="{y3_env_hdr}" class="hdr">ENVIRONMENT</text>
+  <g clip-path="url(#clip-col3-ws)">
 {env_svg}
+  </g>
+  <rect x="798" y="{y3_env_hdr + 6}" width="22" height="{max(1, y3_bottom - y3_env_hdr)}" fill="url(#fade-right-dark)"/>
 </svg>
 """
 
@@ -2044,17 +2109,63 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
     return svg, total_h
 
 
+def sync_readme_widget(theme_name, readme_path=README_PATH):
+    """Updates only the managed widget block between PROFILE_WIDGET markers in README.md."""
+    if not os.path.exists(readme_path):
+        return False
+    raw = open(readme_path, "r", encoding="utf-8").read()
+    start_marker = "<!-- PROFILE_WIDGET:START -->"
+    end_marker = "<!-- PROFILE_WIDGET:END -->"
+    if start_marker not in raw or end_marker not in raw:
+        return False
+
+    if theme_name in WEBP_THEMES:
+        banner_src = WEBP_THEMES[theme_name]
+        block = (
+            f"{start_marker}\n"
+            f'<a href="https://wakatime.com/@frtzhahn">'
+            f'<img src="{banner_src}" width="100%" alt="aldrin@frtzhahn banner" />'
+            f'<img src="./profile_stats.svg" width="100%" alt="aldrin@frtzhahn terminal dashboard" />'
+            f"</a>\n"
+            f"{end_marker}"
+        )
+    else:
+        block = (
+            f"{start_marker}\n"
+            f'<a href="https://wakatime.com/@frtzhahn">\n'
+            f'<img src="./profile.svg" width="100%" alt="aldrin@frtzhahn terminal dashboard" />\n'
+            f"</a>\n"
+            f"{end_marker}"
+        )
+
+    pattern = re.compile(re.escape(start_marker) + r".*?" + re.escape(end_marker), flags=re.S)
+    updated = pattern.sub(lambda _m: block, raw, count=1)
+    if updated != raw:
+        with open(readme_path, "w", encoding="utf-8") as f:
+            f.write(updated)
+        return True
+    return False
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Generate animated native SVG GitHub profile widget.")
-    parser.add_argument("--theme", choices=["dev_room", "scenery"], default=None, help="Override banner_theme from theme.json")
+    parser.add_argument("--theme", choices=list(ALL_THEMES), default=None, help="Override banner_theme from theme.json")
     parser.add_argument("--stats", default=None, help="Optional path to WakaTime stats JSON")
-    parser.add_argument("--output", default=os.path.join(REPO_ROOT, "profile.svg"), help="Output SVG path")
+    parser.add_argument("--output", default=None, help="Output SVG path (defaults to profile.svg or profile_stats.svg)")
     parser.add_argument("--no-fetch", action="store_true", help="Disable remote icon CDN lookup")
+    parser.add_argument("--no-readme", action="store_true", help="Skip syncing README.md widget block")
     args = parser.parse_args(argv)
 
     theme_name = load_theme_name(args.theme)
     waka_stats = load_wakatime_stats(args.stats)
     gh_stats = fetch_github_stats()
+
+    default_out = (
+        os.path.join(REPO_ROOT, "profile_stats.svg")
+        if theme_name in WEBP_THEMES
+        else os.path.join(REPO_ROOT, "profile.svg")
+    )
+    out_path = args.output or default_out
 
     svg_markup, total_h = generate_profile_svg(
         waka_stats=waka_stats,
@@ -2063,9 +2174,14 @@ def main(argv=None):
         allow_icon_fetch=not args.no_fetch,
     )
 
-    with open(args.output, "w", encoding="utf-8") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         f.write(svg_markup)
-    print(f"Generated {args.output} (theme={theme_name}, size={len(svg_markup):,} bytes, height={total_h}px)")
+    print(f"Generated {out_path} (theme={theme_name}, size={len(svg_markup):,} bytes, height={total_h}px)")
+
+    if not args.no_readme and args.output is None:
+        changed = sync_readme_widget(theme_name)
+        if changed:
+            print(f"Synced README.md widget block for theme={theme_name}")
 
 
 if __name__ == "__main__":
