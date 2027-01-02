@@ -22,10 +22,9 @@ Features:
       2. Automatic CDN fetch (Simple Icons) on cache miss during CI, auto-brightened
          when dark and persisted back to icon_cache.json
       3. Built-in monochrome fallback icon (</>)
-  - Rebalanced cross-OS responsive telemetry deck:
-      * Col 1: LANGUAGES FOR 7 DAYS + CURRENTLY WORKING ON (multi-line wrap + smooth fadeout)
-      * Col 2: GITHUB STATS + CODING METRICS
-      * Col 3: MY WORKING SPACE (single-column collision-proof list) + live WakaTime ENVIRONMENT
+  - Balanced 2-column responsive telemetry deck (Tier 2B, large mobile-friendly typography):
+      * Left Col: LANGUAGES FOR 7 DAYS + MY WORKING SPACE (single-column collision-proof list)
+      * Right Col: GITHUB STATS (2-line sans KPI labels) + CODING METRICS + CURRENTLY WORKING ON + live WakaTime ENVIRONMENT
 """
 
 import argparse
@@ -60,12 +59,14 @@ ALL_THEMES = ("dev_room", "scenery", "sugarcubs_chick", "sugarcubs_cozy")
 # is absent during local runs; GitHub Actions always provides a fresh stats.json).
 DEFAULT_WAKATIME_SNAPSHOT = {
     "languages": [
-        {"name": "Markdown", "percent": 76.3},
-        {"name": "Other", "percent": 23.7},
+        {"name": "Other", "percent": 63.6},
+        {"name": "Markdown", "percent": 34.3},
+        {"name": "conf", "percent": 1.2},
+        {"name": "Vim Script", "percent": 0.8},
     ],
     "editors": [
-        {"name": "Obsidian"},
         {"name": "Antigravity CLI"},
+        {"name": "Obsidian"},
         {"name": "Neovim"},
         {"name": "Antigravity"},
     ],
@@ -73,12 +74,13 @@ DEFAULT_WAKATIME_SNAPSHOT = {
         {"name": "Linux"},
     ],
     "projects": [
-        {"name": "encours"},
         {"name": "frtzhahn"},
+        {"name": "encours"},
+        {"name": "Unknown Project"},
         {"name": "mocha"},
     ],
-    "human_readable_total_including_other_language": "1 hr 26 mins",
-    "human_readable_daily_average_including_other_language": "21 mins",
+    "human_readable_total_including_other_language": "4 hrs 11 mins",
+    "human_readable_daily_average_including_other_language": "50 mins",
 }
 
 # Crisp 5x7 Pixel Bitmap Font (FRTZHAHN display wordmark)
@@ -1839,28 +1841,30 @@ def wrap_projects_col1(projects, max_chars=40):
     return lines or ["—"]
 
 
-def layout_single_column(items, resolver, start_x, start_y, row_h=22):
+def layout_single_column(items, resolver, start_x, start_y, row_h=28, icon_sz=16):
     """Single-column vertical icon list in exact usage order — zero cross-OS collisions."""
     clean = [str(x).strip() for x in (items or []) if str(x).strip()]
     if not clean:
         return f'      <text x="{start_x}" y="{start_y}" class="m-sub">—</text>', start_y + row_h
     parts = []
     cur_y = start_y
+    icon_y_off = icon_sz - 3
+    text_x = start_x + icon_sz + 7
     for name in clean:
         ic = resolver.resolve(name)
         parts.append(
-            f'\n      <image href="{ic}" x="{start_x}" y="{cur_y - 11}" width="13" height="13"/>'
-            f'\n      <text x="{start_x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(name)}</text>'
+            f'\n      <image href="{ic}" x="{start_x}" y="{cur_y - icon_y_off}" width="{icon_sz}" height="{icon_sz}"/>'
+            f'\n      <text x="{text_x}" y="{cur_y}" class="m-label-sm">{html.escape(name)}</text>'
         )
         cur_y += row_h
     return "".join(parts), cur_y
 
 
-def layout_env_safe(items, resolver, start_x, start_y, col_w=104, row_h=22, max_short_chars=10):
+def layout_env_safe(items, resolver, start_x, start_y, col_w=185, row_h=28, icon_sz=16, max_short_chars=16):
     """
-    Apple-safe ENVIRONMENT layout:
-      - Short OS names (<= 10 chars) pair cleanly in 2 columns with generous margin on SF Mono/Menlo.
-      - Any longer OS name (> 10 chars) drops cleanly to its own full row after paired rows.
+    Apple-safe ENVIRONMENT layout inside the 370px right column:
+      - OS names (<= 16 chars) pair cleanly in 2 generous 185px columns on any OS font.
+      - Any longer OS name (> 16 chars) drops cleanly to its own full row after paired rows.
     """
     clean = [str(x).strip() for x in (items or []) if str(x).strip()]
     if not clean:
@@ -1871,27 +1875,29 @@ def layout_env_safe(items, resolver, start_x, start_y, col_w=104, row_h=22, max_
 
     parts = []
     cur_y = start_y
+    icon_y_off = icon_sz - 3
+    tx_off = icon_sz + 7
     for idx in range(0, len(short_items), 2):
         a = short_items[idx]
         ic_a = resolver.resolve(a)
         parts.append(
-            f'\n      <image href="{ic_a}" x="{start_x}" y="{cur_y - 11}" width="13" height="13"/>'
-            f'\n      <text x="{start_x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(a)}</text>'
+            f'\n      <image href="{ic_a}" x="{start_x}" y="{cur_y - icon_y_off}" width="{icon_sz}" height="{icon_sz}"/>'
+            f'\n      <text x="{start_x + tx_off}" y="{cur_y}" class="m-label-sm">{html.escape(a)}</text>'
         )
         if idx + 1 < len(short_items):
             b = short_items[idx + 1]
             ic_b = resolver.resolve(b)
             parts.append(
-                f'\n      <image href="{ic_b}" x="{start_x + col_w}" y="{cur_y - 11}" width="13" height="13"/>'
-                f'\n      <text x="{start_x + col_w + 18}" y="{cur_y}" class="m-label-sm">{html.escape(b)}</text>'
+                f'\n      <image href="{ic_b}" x="{start_x + col_w}" y="{cur_y - icon_y_off}" width="{icon_sz}" height="{icon_sz}"/>'
+                f'\n      <text x="{start_x + col_w + tx_off}" y="{cur_y}" class="m-label-sm">{html.escape(b)}</text>'
             )
         cur_y += row_h
 
     for name in long_items:
         ic = resolver.resolve(name)
         parts.append(
-            f'\n      <image href="{ic}" x="{start_x}" y="{cur_y - 11}" width="13" height="13"/>'
-            f'\n      <text x="{start_x + 18}" y="{cur_y}" class="m-label-sm">{html.escape(name)}</text>'
+            f'\n      <image href="{ic}" x="{start_x}" y="{cur_y - icon_y_off}" width="{icon_sz}" height="{icon_sz}"/>'
+            f'\n      <text x="{start_x + tx_off}" y="{cur_y}" class="m-label-sm">{html.escape(name)}</text>'
         )
         cur_y += row_h
 
@@ -1899,7 +1905,7 @@ def layout_env_safe(items, resolver, start_x, start_y, col_w=104, row_h=22, max_
 
 
 # ---------------------------------------------------------------------------
-# Full Profile Widget / Standalone Deck Assembler
+# Full Profile Widget / Standalone Deck Assembler (Tier 2B + Option A Header)
 # ---------------------------------------------------------------------------
 def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon_fetch=True):
     resolver = IconResolver(allow_fetch=allow_icon_fetch)
@@ -1908,12 +1914,14 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
     W = 840
     ART_H = 0 if is_deck_only else 188
     MONO = "ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
+    SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"
     SERIF = "Georgia, 'Times New Roman', serif"
 
     handle = "FRTZHAHN"
-    subtitle = "Aldrin  /  Computer Science · UCC"
-    quote_l1 = '"The sole meaning of life is to serve humanity."'
-    quote_l2 = "— Leo Tolstoy, A Confession."
+    subtitle = "Aldrin / Computer Science · UCC"
+    quote_l1 = '"The sole meaning of life'
+    quote_l2 = 'is to serve humanity."'
+    quote_attr = "— Leo Tolstoy, A Confession."
 
     # Normalize live WakaTime telemetry
     langs_raw = waka_stats.get("languages", []) or []
@@ -1961,63 +1969,61 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
         else:
             banner_svg, extra_defs, anim_css = build_dev_room_banner()
 
-    # ---------------- Rebalanced Dynamic Telemetry Deck ----------------
-    deck_top = ART_H + 26
+    # ---------------- Balanced 2-Column Telemetry Deck (Tier 2B) ----------------
+    deck_top = ART_H + 30
 
-    # Column 1 (x=24..308): LANGUAGES FOR 7 DAYS + CURRENTLY WORKING ON
+    # Left Column (x=26..396, 370px): LANGUAGES FOR 7 DAYS + MY WORKING SPACE
     lang_rows = []
-    y1 = deck_top + 26
+    yL = deck_top + 30
     for lname, lpct in languages:
         ic = resolver.resolve(lname)
         blocks = 20
         filled = max(1, min(blocks, int(round(blocks * (lpct / 100.0))))) if lpct > 0 else 0
         segs = []
         for i in range(blocks):
-            bx = 132 + i * 6
+            bx = 194 + i * 7
             is_on = i < filled
             fill = "#EAE8E1" if is_on else "#323640"
-            h_px = 8 if is_on else 4
-            y_off = (y1 - 8) if is_on else (y1 - 6)
+            h_px = 10 if is_on else 4
+            y_off = (yL - 10) if is_on else (yL - 7)
             segs.append(
-                f'<rect x="{bx}" y="{y_off}" width="4" height="{h_px}" fill="{fill}" shape-rendering="crispEdges"/>'
+                f'<rect x="{bx}" y="{y_off}" width="5" height="{h_px}" fill="{fill}" shape-rendering="crispEdges"/>'
             )
         lang_rows.append(
-            f'\n      <image href="{ic}" x="24" y="{y1 - 11}" width="14" height="14"/>'
-            f'\n      <g clip-path="url(#clip-lang-name)"><text x="45" y="{y1}" class="m-label">{html.escape(lname)}</text></g>'
+            f'\n      <image href="{ic}" x="26" y="{yL - 13}" width="16" height="16"/>'
+            f'\n      <g clip-path="url(#clip-lang-name)"><text x="50" y="{yL}" class="m-label">{html.escape(lname)}</text></g>'
             f'\n      {"".join(segs)}'
-            f'\n      <text x="308" y="{y1}" text-anchor="end" class="m-num">{lpct:.1f}%</text>'
+            f'\n      <text x="396" y="{yL}" text-anchor="end" class="m-num">{lpct:.1f}%</text>'
         )
-        y1 += 26
+        yL += 31
 
-    y1_div = y1 + 4
-    y1_proj_hdr = y1_div + 20
-    proj_lines = wrap_projects_col1(projects, max_chars=40)
+    yL_div = yL + 6
+    yL_ws_hdr = yL_div + 24
+    ws_svg, yL_after_ws = layout_single_column(editors, resolver, start_x=26, start_y=yL_ws_hdr + 27, row_h=28, icon_sz=16)
+    left_bottom = yL_after_ws + 6
+
+    # Right Column (x=444..814, 370px): GITHUB STATS + CODING METRICS + CURRENTLY WORKING ON + ENVIRONMENT
+    yR_stats = deck_top
+    yR_metrics = deck_top + 118
+    yR_div2 = yR_metrics + 76
+    yR_proj = yR_div2 + 24
+    proj_lines = wrap_projects_col1(projects, max_chars=43)
     proj_svg_parts = []
-    y1_proj_cur = y1_proj_hdr + 22
+    yp = yR_proj + 26
     for pline in proj_lines:
-        proj_svg_parts.append(f'    <text x="24" y="{y1_proj_cur}" class="m-label">{html.escape(pline)}</text>')
-        y1_proj_cur += 19
-    y1_bottom = y1_proj_cur + 4
+        proj_svg_parts.append(f'    <text x="444" y="{yp}" class="m-label">{html.escape(pline)}</text>')
+        yp += 23
 
-    # Column 2 (x=354..568): GITHUB STATS + CODING METRICS
-    y2_stats = deck_top
-    y2_metrics_hdr = deck_top + 104
-    y2_bottom = y2_metrics_hdr + 62
+    yR_div3 = yp + 4
+    yR_env = yR_div3 + 24
+    env_svg, right_bottom = layout_env_safe(os_list, resolver, start_x=444, start_y=yR_env + 26, col_w=185, row_h=28, icon_sz=16, max_short_chars=16)
 
-    # Column 3 (x=612..816): MY WORKING SPACE (single-column) + ENVIRONMENT
-    y3_ws_hdr = deck_top
-    ws_svg, y3_after_ed = layout_single_column(editors, resolver, start_x=612, start_y=y3_ws_hdr + 22, row_h=22)
-
-    y3_div = y3_after_ed + 4
-    y3_env_hdr = y3_div + 20
-    env_svg, y3_bottom = layout_env_safe(os_list, resolver, start_x=612, start_y=y3_env_hdr + 20, col_w=104, row_h=22)
-
-    total_h = max(y1_bottom + 10, y2_bottom + 14, y3_bottom + 12)
+    total_h = max(left_bottom + 14, right_bottom + 14)
 
     fade_defs = f"""
-    <clipPath id="clip-lang-name"><rect x="45" y="{ART_H}" width="82" height="{total_h - ART_H}"/></clipPath>
-    <clipPath id="clip-col1-proj"><rect x="24" y="{y1_proj_hdr}" width="290" height="{max(20, total_h - y1_proj_hdr)}"/></clipPath>
-    <clipPath id="clip-col3-ws"><rect x="612" y="{ART_H}" width="208" height="{total_h - ART_H}"/></clipPath>
+    <clipPath id="clip-lang-name"><rect x="50" y="{ART_H}" width="136" height="{total_h - ART_H}"/></clipPath>
+    <clipPath id="clip-left-full"><rect x="26" y="{ART_H}" width="374" height="{total_h - ART_H}"/></clipPath>
+    <clipPath id="clip-right-full"><rect x="444" y="{ART_H}" width="374" height="{total_h - ART_H}"/></clipPath>
     <linearGradient id="fade-right-dark" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#0D0E10" stop-opacity="0"/>
       <stop offset="70%" stop-color="#0D0E10" stop-opacity="0.82"/>
@@ -2027,16 +2033,17 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
     header_block = ""
     top_divider = ""
     if not is_deck_only:
-        wm_path = bitmap_wordmark_path(handle, 28, 30, scale=3, letter_gap=1)
+        wm_path = bitmap_wordmark_path(handle, 26, 20, scale=4, letter_gap=1)
         header_block = f"""
 {banner_svg}
 
   <path d="{wm_path}" fill="#EAE8E1" shape-rendering="crispEdges"/>
-  <text x="28" y="70" class="sub">{html.escape(subtitle)}</text>
+  <text x="26" y="70" class="sub">{html.escape(subtitle)}</text>
 
-  <line x1="28" y1="90" x2="28" y2="128" stroke="#4D525E" stroke-width="1.5" shape-rendering="crispEdges"/>
-  <text x="38" y="104" class="quote-text">{html.escape(quote_l1)}</text>
-  <text x="44" y="122" class="quote-attr">{html.escape(quote_l2)}</text>"""
+  <line x1="26" y1="88" x2="26" y2="162" stroke="#4D525E" stroke-width="2" shape-rendering="crispEdges"/>
+  <text x="38" y="106" class="quote-text">{html.escape(quote_l1)}</text>
+  <text x="38" y="127" class="quote-text">{html.escape(quote_l2)}</text>
+  <text x="38" y="152" class="quote-attr">{html.escape(quote_attr)}</text>"""
         top_divider = f'\n  <line x1="0" y1="{ART_H + 0.5}" x2="{W}" y2="{ART_H + 0.5}" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>'
 
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{total_h}" viewBox="0 0 {W} {total_h}">
@@ -2046,64 +2053,64 @@ def generate_profile_svg(waka_stats, gh_stats, theme_name="dev_room", allow_icon
   </defs>
   <style>
     text {{ font-family: {MONO}; }}
-    .sub {{ fill: #A4A8B2; font-size: 11px; }}
-    .quote-text {{ font-family: {SERIF}; font-style: italic; fill: #DDDAD0; font-size: 11.5px; letter-spacing: 0.1px; }}
-    .quote-attr {{ font-family: {MONO}; fill: #848894; font-size: 9.5px; letter-spacing: 0.3px; }}
-    .hdr {{ fill: #767A85; font-size: 9.5px; font-weight: 600; letter-spacing: 1.4px; }}
-    .m-label {{ fill: #EAE8E1; font-size: 11px; }}
-    .m-label-sm {{ fill: #DCD9D0; font-size: 10.5px; }}
-    .m-sub {{ fill: #7E828D; font-size: 10.5px; }}
-    .m-num {{ fill: #B4B1A8; font-size: 11px; }}
-    .kpi {{ fill: #EAE8E1; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }}
-    .kpi-lbl {{ fill: #767A85; font-size: 8px; letter-spacing: 0.65px; }}
+    .sub {{ fill: #B0B4BE; font-size: 13.5px; }}
+    .quote-text {{ font-family: {SERIF}; font-style: italic; fill: #E5E2D8; font-size: 15.5px; letter-spacing: 0.1px; }}
+    .quote-attr {{ font-family: {MONO}; fill: #8F94A0; font-size: 11.5px; letter-spacing: 0.2px; }}
+    .hdr {{ fill: #7E8390; font-size: 11.5px; font-weight: 600; letter-spacing: 1.1px; }}
+    .m-label {{ fill: #EAE8E1; font-size: 13.5px; }}
+    .m-label-sm {{ fill: #E0DDD4; font-size: 13.5px; }}
+    .m-sub {{ fill: #868B97; font-size: 12.5px; }}
+    .m-num {{ fill: #B8B5AC; font-size: 13px; }}
+    .kpi {{ fill: #EAE8E1; font-size: 26px; font-weight: 700; letter-spacing: -0.6px; }}
+    .kpi-lbl {{ font-family: {SANS}; fill: #828794; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; }}
 {anim_css}
   </style>
 
   <rect x="0.5" y="0.5" width="{W - 1}" height="{total_h - 1}" fill="#0D0E10" stroke="#2A2D33" stroke-width="1" shape-rendering="crispEdges"/>{header_block}{top_divider}
-  <line x1="332.5" y1="{ART_H}" x2="332.5" y2="{total_h}" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
-  <line x1="590.5" y1="{ART_H}" x2="590.5" y2="{total_h}" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <line x1="420.5" y1="{ART_H}" x2="420.5" y2="{total_h}" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
 
-  <text x="24" y="{deck_top}" class="hdr">LANGUAGES FOR 7 DAYS</text>
+  <text x="26" y="{deck_top}" class="hdr">LANGUAGES FOR 7 DAYS</text>
 {"".join(lang_rows)}
-  <rect x="115" y="{deck_top + 10}" width="13" height="{max(1, y1 - deck_top)}" fill="url(#fade-right-dark)"/>
+  <rect x="168" y="{deck_top + 10}" width="18" height="{max(1, yL - deck_top)}" fill="url(#fade-right-dark)"/>
 
-  <line x1="24" y1="{y1_div}.5" x2="308" y2="{y1_div}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
-  <text x="24" y="{y1_proj_hdr}" class="hdr">CURRENTLY WORKING ON</text>
-  <g clip-path="url(#clip-col1-proj)">
-{chr(10).join(proj_svg_parts)}
-  </g>
-  <rect x="288" y="{y1_proj_hdr + 6}" width="28" height="{max(1, y1_bottom - y1_proj_hdr)}" fill="url(#fade-right-dark)"/>
-
-  <text x="354" y="{y2_stats}" class="hdr">GITHUB STATS</text>
-  <text x="354" y="{y2_stats + 38}" class="kpi">{pr_pct}%</text>
-  <text x="354" y="{y2_stats + 53}" class="kpi-lbl">PULL REQUESTS</text>
-  <text x="354" y="{y2_stats + 64}" class="kpi-lbl">MERGED</text>
-  <text x="446" y="{y2_stats + 38}" class="kpi">{issue_pct}%</text>
-  <text x="446" y="{y2_stats + 53}" class="kpi-lbl">CLOSED</text>
-  <text x="446" y="{y2_stats + 64}" class="kpi-lbl">ISSUES</text>
-  <text x="518" y="{y2_stats + 38}" class="kpi">{streak_days}d</text>
-  <text x="518" y="{y2_stats + 53}" class="kpi-lbl">COMMIT</text>
-  <text x="518" y="{y2_stats + 64}" class="kpi-lbl">STREAK</text>
-
-  <line x1="354" y1="{y2_metrics_hdr - 20}.5" x2="568" y2="{y2_metrics_hdr - 20}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
-  <text x="354" y="{y2_metrics_hdr}" class="hdr">CODING METRICS</text>
-  <text x="354" y="{y2_metrics_hdr + 26}" class="m-sub">WEEKLY</text>
-  <text x="568" y="{y2_metrics_hdr + 26}" text-anchor="end" class="m-label">{html.escape(weekly_total)}</text>
-  <text x="354" y="{y2_metrics_hdr + 48}" class="m-sub">DAILY AVG</text>
-  <text x="568" y="{y2_metrics_hdr + 48}" text-anchor="end" class="m-label">{html.escape(daily_avg)}</text>
-
-  <text x="612" y="{y3_ws_hdr}" class="hdr">MY WORKING SPACE</text>
-  <g clip-path="url(#clip-col3-ws)">
+  <line x1="26" y1="{yL_div}.5" x2="396" y2="{yL_div}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="26" y="{yL_ws_hdr}" class="hdr">MY WORKING SPACE</text>
+  <g clip-path="url(#clip-left-full)">
 {ws_svg}
   </g>
-  <rect x="798" y="{y3_ws_hdr + 6}" width="22" height="{max(1, y3_after_ed - y3_ws_hdr)}" fill="url(#fade-right-dark)"/>
+  <rect x="372" y="{yL_ws_hdr + 6}" width="28" height="{max(1, left_bottom - yL_ws_hdr)}" fill="url(#fade-right-dark)"/>
 
-  <line x1="612" y1="{y3_div}.5" x2="816" y2="{y3_div}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
-  <text x="612" y="{y3_env_hdr}" class="hdr">ENVIRONMENT</text>
-  <g clip-path="url(#clip-col3-ws)">
+  <text x="444" y="{yR_stats}" class="hdr">GITHUB STATS</text>
+  <text x="444" y="{yR_stats + 42}" class="kpi">{pr_pct}%</text>
+  <text x="444" y="{yR_stats + 61}" class="kpi-lbl">PULL REQUESTS</text>
+  <text x="444" y="{yR_stats + 75}" class="kpi-lbl">MERGED</text>
+  <text x="594" y="{yR_stats + 42}" class="kpi">{issue_pct}%</text>
+  <text x="594" y="{yR_stats + 61}" class="kpi-lbl">CLOSED</text>
+  <text x="594" y="{yR_stats + 75}" class="kpi-lbl">ISSUES</text>
+  <text x="728" y="{yR_stats + 42}" class="kpi">{streak_days}d</text>
+  <text x="728" y="{yR_stats + 61}" class="kpi-lbl">COMMIT</text>
+  <text x="728" y="{yR_stats + 75}" class="kpi-lbl">STREAK</text>
+
+  <line x1="444" y1="{yR_metrics - 22}.5" x2="814" y2="{yR_metrics - 22}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="444" y="{yR_metrics}" class="hdr">CODING METRICS</text>
+  <text x="444" y="{yR_metrics + 30}" class="m-sub">WEEKLY</text>
+  <text x="814" y="{yR_metrics + 30}" text-anchor="end" class="m-label">{html.escape(weekly_total)}</text>
+  <text x="444" y="{yR_metrics + 58}" class="m-sub">DAILY AVG</text>
+  <text x="814" y="{yR_metrics + 58}" text-anchor="end" class="m-label">{html.escape(daily_avg)}</text>
+
+  <line x1="444" y1="{yR_div2}.5" x2="814" y2="{yR_div2}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="444" y="{yR_proj}" class="hdr">CURRENTLY WORKING ON</text>
+  <g clip-path="url(#clip-right-full)">
+{chr(10).join(proj_svg_parts)}
+  </g>
+  <rect x="790" y="{yR_proj + 6}" width="28" height="{max(1, yp - yR_proj)}" fill="url(#fade-right-dark)"/>
+
+  <line x1="444" y1="{yR_div3}.5" x2="814" y2="{yR_div3}.5" stroke="#23262B" stroke-width="1" shape-rendering="crispEdges"/>
+  <text x="444" y="{yR_env}" class="hdr">ENVIRONMENT</text>
+  <g clip-path="url(#clip-right-full)">
 {env_svg}
   </g>
-  <rect x="798" y="{y3_env_hdr + 6}" width="22" height="{max(1, y3_bottom - y3_env_hdr)}" fill="url(#fade-right-dark)"/>
+  <rect x="790" y="{yR_env + 6}" width="28" height="{max(1, right_bottom - yR_env)}" fill="url(#fade-right-dark)"/>
 </svg>
 """
 
